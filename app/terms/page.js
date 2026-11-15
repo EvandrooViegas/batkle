@@ -41,7 +41,7 @@ const sections = [
     id: 'plans', title: 'Plans, credits and payment',
     body: <>
       <List>
-        <li>Free costs nothing and includes {PLANS.free.credits} credits a month. Pro costs {usd(PLANS.pro.price.month)} a month or {usd(PLANS.pro.price.year)} a year, Business {usd(PLANS.business.price.month)} a month or {usd(PLANS.business.price.year)} a year. Prices are in US dollars, and the price at checkout is the one you pay, with any tax shown there.</li>
+        <li>Free costs nothing and includes {PLANS.free.credits} credits a month. Pro costs {usd(PLANS.pro.price.month)} a month or {usd(PLANS.pro.price.year)} a year, Business {usd(PLANS.business.price.month)} a month or {usd(PLANS.business.price.year)} a year. Prices are in US dollars, and the price at checkout is the one you pay.</li>
         <li>One credit makes one image: a post takes one credit per slide, an ad one per image. A plan&apos;s credits renew each month and unused ones do not carry over.</li>
         <li>Extra credits come in packs of {CREDIT_PACK.credits} for {usd(CREDIT_PACK.price)}. They are used once the month&apos;s credits run out and never expire while your account exists.</li>
         <li>Payments are handled by Stripe. We never see or store your full card number.</li>

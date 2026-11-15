@@ -1,6 +1,6 @@
 /**
  * Who sells Batkle, as the Terms, Privacy and Refund pages state it. EU law asks a seller online to give a postal
- * address and, once registered, a tax number (NIF): fill them in here and every legal page shows them.
+ * address: fill it in here and every legal page shows it.
  */
 export const SELLER = {
   name: 'Evandro Viegas',
@@ -8,8 +8,6 @@ export const SELLER = {
   country: 'Portugal',
   /** Street, postcode and city. */
   address: '',
-  /** NIF (Portuguese tax number), or a VAT number once registered for VAT. */
-  taxId: '',
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@batkle.com',
 }
 

@@ -375,3 +375,7 @@ test('the images step records how many AI images the charge paid for, so a dropp
   assert.equal((await reusing.handleResolveAssets(db, { plan: plan(2), chargeRef: 'post_reused' }, USER)).status, 200)
   assert.equal(charges(db).find(c => c.id === reused.id).aiImages, undefined, 'gallery cutouts used again cost nothing')
 })
+
+test('paid plans ask OpenAI for medium quality, so a customer using every credit still costs less than their plan', () => {
+  assert.match(fs.readFileSync(path.join(__dirname, '../lib/handlers/assetResolverHandler.ts'), 'utf8'), /quality: 'medium', output_format: 'png', background: 'transparent'/)
+})

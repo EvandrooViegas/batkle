@@ -13,8 +13,7 @@ What has to be done before Batkle goes live on Vercel with real accounts and rea
 
 - [ ] **A domain.** Clerk's production instance doesn't run on `*.vercel.app`; it needs a domain you own. Add it in Vercel → Settings → Domains and point its DNS at Vercel.
 - [ ] **Vercel Pro.** The Hobby plan is for non-commercial use only, and its cron jobs run at most once a day; reminders need a run every few minutes (step 8).
-- [ ] **Terms, privacy and refund pages** are at `/terms`, `/privacy` and `/refunds` (linked in the footer and on sign-up). Before launch: put your postal address and NIF in `SELLER` in `lib/legal.ts`, have a lawyer read the three pages, and add their links in Stripe → Settings → Business → Public details (Checkout shows them). Keep them true when the product changes: prices and credits are read from `lib/billing/plans.ts`, the processor and cookie tables are written in `app/privacy/page.js`.
-- [ ] **Tax.** Checkout doesn't collect tax. Selling subscriptions to consumers, in the EU especially, usually means charging VAT. Ask an accountant; Stripe Tax can calculate and collect it (it needs a change in the checkout code).
+- [ ] **Terms, privacy and refund pages** are at `/terms`, `/privacy` and `/refunds` (linked in the footer and on sign-up). Before launch: put your postal address in `SELLER` in `lib/legal.ts`, have a lawyer read the three pages, and add their links in Stripe → Settings → Business → Public details (Checkout shows them). Keep them true when the product changes: prices and credits are read from `lib/billing/plans.ts`, the processor and cookie tables are written in `app/privacy/page.js`.
 - [ ] **One database or two.** Data belongs to accounts by Clerk user ID, and the production Clerk instance gives everyone a new ID, you included:
   - Brands, posts and galleries made before sign-in existed go to `LEGACY_DATA_OWNER_EMAIL` (step 4).
   - What you made while signed in locally since 13 October belongs to your development account and won't appear in production. Moving it is a one-off database update of its `ownerId`.
@@ -70,12 +69,12 @@ Not needed for launch. Text reminders show as "Coming soon" on the pricing page 
 
 `/api/cron/reminders` sends the reminders that are due and gives back the credits of posts and ads that were never finished (a failed post costs nothing; each account's own also come back the next time its credits are read, so credits don't depend on this job). Something has to call it every 5 minutes with `Authorization: Bearer <CRON_SECRET>`; without `CRON_SECRET` it refuses to run.
 
-- [ ] `CRON_SECRET` in Vercel: a long random value, e.g. from `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
-- [ ] On Vercel Pro, add `vercel.json` at the project root. Vercel sends the header itself:
+- [x] `CRON_SECRET` in Vercel Production (set on 15 November, stored as a secret).
+- [ ] The same value as the GitHub repository secret `CRON_SECRET` (Settings → Secrets and variables → Actions). `.github/workflows/reminders.yml` then calls the job every 5 minutes, free on a public repository; GitHub can start runs a few minutes late and pauses them after 60 days without a commit. Check it under Actions → Reminders (“Run workflow” runs it at once).
+- [ ] Later, on Vercel Pro, the schedule can move to `vercel.json` at the project root, where Vercel sends the header itself (on Hobby this schedule fails the deployment), and the workflow can be deleted:
   ```json
   { "crons": [{ "path": "/api/cron/reminders", "schedule": "*/5 * * * *" }] }
   ```
-  On Hobby that schedule fails the deployment; use an outside scheduler such as cron-job.org calling `GET https://your-domain.com/api/cron/reminders` with the header.
 
 ## 9. The other environment variables
 

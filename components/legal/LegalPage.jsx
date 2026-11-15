@@ -23,7 +23,6 @@ export function SellerDetails() {
     <List>
       <li>Batkle is run by {SELLER.name}, an individual based in {SELLER.country}.</li>
       {SELLER.address && <li>Address: {SELLER.address}</li>}
-      {SELLER.taxId && <li>Tax number (NIF): {SELLER.taxId}</li>}
       <li>Email: <Email /></li>
     </List>
   )

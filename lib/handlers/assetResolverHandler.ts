@@ -231,8 +231,9 @@ async function generateImageOpenAI(prompt: string, aspect?: number): Promise<Res
     return fetch('https://api.openai.com/v1/images/generations', {
       method: 'POST', signal: AbortSignal.timeout(180000),
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      // Medium, not high: at high (about $0.21 an image) a customer using all their credits costs more than their plan.
       body: JSON.stringify({ model: 'gpt-image-2.5-sunburst', prompt, n: 1,
-        size: dimensions, quality: 'high', output_format: 'png', background: 'transparent' }),
+        size: dimensions, quality: 'medium', output_format: 'png', background: 'transparent' }),
     })
   })
   let res = await call()
