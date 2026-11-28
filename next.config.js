@@ -23,6 +23,11 @@ const nextConfig = {
   outputFileTracingExcludes: {
     '*': ['node_modules/onnxruntime-node/bin/*/linux/x64/libonnxruntime_providers_{cuda,tensorrt}.so'],
   },
+  // Satori lays out text with HarfBuzz, whose hb.js reads hb.wasm from disk at a path the build trace cannot follow.
+  // Left out, every download (editor and developer API) fails on Vercel with ENOENT …/harfbuzzjs/hb.wasm.
+  outputFileTracingIncludes: {
+    '/api/**': ['./node_modules/harfbuzzjs/hb.wasm'],
+  },
   webpack(config, { dev, isServer }) {
     if (dev) {
       config.watchOptions = {

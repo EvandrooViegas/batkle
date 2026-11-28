@@ -29,8 +29,9 @@ export async function handleRender(db: any, body: any, request: Request) {
 async function renderCarousel(db: any, canvas: any, body: any, renderId: string, baseUrl: string, canvaId: string) {
   const { top_peer_data = {}, bottom_peer_data = {}, content = [] } = body
   const pages = [...(canvas.pages || [])].sort((a: any, b: any) => a.order - b.order)
+  if (!pages.length) return corsify(NextResponse.json({ error: 'This carousel has no slides to download.' }, { status: 400 }))
   const zip = new JSZip()
-  const renderResults = []
+  const renderResults: any[] = []
 
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i]
@@ -77,6 +78,14 @@ async function renderCarousel(db: any, canvas: any, body: any, renderId: string,
       console.error('carousel page render error', page.id, (e as Error).message)
       renderResults.push({ pageId: page.id, type: page.type, order: i, error: (e as Error).message })
     }
+  }
+
+  // A ZIP missing slides would look like a finished download (an empty one opens as an empty folder), so a carousel
+  // whose slides did not all render answers an error and keeps no render.
+  const failed = renderResults.filter(result => result.error).map(result => result.order + 1)
+  if (failed.length) {
+    const which = failed.length === pages.length ? 'Its slides' : failed.length === 1 ? `Slide ${failed[0]}` : `Slides ${failed.slice(0, -1).join(', ')} and ${failed[failed.length - 1]}`
+    return corsify(NextResponse.json({ error: `This carousel could not be prepared for download. ${which} could not be drawn. Please try again.`, pages: renderResults }, { status: 500 }))
   }
 
   const zipBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
