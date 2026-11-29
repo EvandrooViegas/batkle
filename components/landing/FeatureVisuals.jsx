@@ -25,11 +25,12 @@ export function LanguagePair() {
   )
 }
 
-// Where each layer sits on the post (share of the 1080 × 1350 canvas, from the render's own nodes).
+// Where each layer sits on Le Fournil's post (share of the 1080 × 1350 canvas, measured on the render).
+const EDITOR_POST = '/landing/hero/bakery-b.webp'
 const LAYERS = [
-  { label: 'Headline', Icon: Type, box: { left: '6%', top: '17%', width: '79%', height: '32.5%' } },
-  { label: 'Body text', Icon: AlignLeft, box: { left: '7%', top: '86%', width: '86%', height: '7.5%' } },
-  { label: 'Logo', Icon: Hexagon, box: { left: '73.5%', top: '6%', width: '19.5%', height: '5%' } },
+  { label: 'Headline', Icon: Type, box: { left: '15.5%', top: '40%', width: '69%', height: '33%' } },
+  { label: 'Body text', Icon: AlignLeft, box: { left: '15%', top: '86.5%', width: '70%', height: '6%' } },
+  { label: 'Logo', Icon: Hexagon, box: { left: '74%', top: '5.8%', width: '19.5%', height: '5.2%' } },
   { label: 'Photo', Icon: ImageIcon, box: { left: '1.5%', top: '1.2%', width: '97%', height: '97.6%' } },
 ]
 
@@ -44,7 +45,7 @@ export function EditorMock() {
   return (
     <div aria-hidden="true" className="mt-5 flex items-center gap-4">
       <div className="relative w-[44%] max-w-[160px] shrink-0">
-        <img src="/landing/features/editor-post.webp" alt="" width={300} height={375} loading="lazy" decoding="async" className={thumb} />
+        <img src={EDITOR_POST} alt="" width={480} height={600} loading="lazy" decoding="async" className={thumb} />
         <span
           className="pointer-events-none absolute rounded-[3px] border-2 border-bk-butter transition-[left,top,width,height] duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
           style={LAYERS[active].box}

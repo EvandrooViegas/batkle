@@ -1,5 +1,4 @@
 // Shared Batkle landing primitives. No hooks, so these render on the server too.
-import { panelClass } from '@/components/app/ui'
 
 export function cn(...parts) {
   return parts.filter(Boolean).join(' ')
@@ -14,8 +13,8 @@ export function Section({ id, tone = 'bg', className = '', children }) {
     <section
       id={id}
       className={cn(
-        // No hairline between sections: they alternate tones, as the app separates areas by surface, not by lines.
-        'scroll-mt-24 py-20 sm:py-28 lg:py-[120px]',
+        // A hairline between sections, and tones that alternate.
+        'scroll-mt-24 border-t border-bk-line py-20 sm:py-28 lg:py-[120px]',
         tone === 'alt' ? 'bg-bk-alt' : 'bg-bk-bg',
         className,
       )}
@@ -40,9 +39,10 @@ export function Eyebrow({ className = '', children }) {
 
 export const displayClass = 'font-bk-display font-bold tracking-[-0.045em]'
 
+/** A section's title: large, tight and short (two lines at most). */
 export function SectionTitle({ as: Tag = 'h2', className = '', children }) {
   return (
-    <Tag {...reveal(1)} className={cn(displayClass, 'text-[clamp(32px,calc(2.4vw+16px),50px)] leading-[1.04]', className)}>
+    <Tag {...reveal(1)} className={cn(displayClass, 'max-w-[13em] text-[clamp(34px,calc(2.6vw+16px),54px)] leading-[1.02]', className)}>
       {children}
     </Tag>
   )
@@ -55,12 +55,12 @@ export function CardTitle({ as: Tag = 'h3', className = '', children }) {
 export const liftClass =
   'transition-[transform,box-shadow] duration-300 ease-out can-hover:-translate-y-1 can-hover:shadow-bk-pop'
 
-/** The app's raised card (panelClass): no hairline border. `i` sets the reveal stagger; `lift` raises it on hover. */
+/** A flat hairline card. `i` sets the reveal stagger; `lift` darkens its edge on hover. */
 export function Card({ as: Tag = 'div', i = 0, lift = false, className = '', children }) {
   return (
     <Tag
       {...reveal(i)}
-      className={cn(panelClass, lift && liftClass, className)}
+      className={cn('rounded-2xl border border-bk-line bg-bk-surface', lift && 'transition-colors duration-200 can-hover:hover:border-bk-field', className)}
     >
       {children}
     </Tag>
@@ -114,6 +114,8 @@ export const arrowClass = 'size-[18px] transition-transform duration-200 group-h
 const buttonVariants = {
   primary: 'border-transparent bg-bk-butter text-bk-ink hover:bg-[#FFCD24]',
   outline: 'border-bk-field bg-bk-surface text-bk-fg hover:border-bk-fg/60',
+  // On a yellow surface (the Pro plan): ink in both themes.
+  ink: 'border-transparent bg-bk-ink text-bk-butter hover:bg-black',
 }
 
 const buttonSizes = {

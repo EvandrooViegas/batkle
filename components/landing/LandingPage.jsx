@@ -18,8 +18,6 @@ import {
   Card,
   CardTitle,
   Container,
-  Eyebrow,
-  HangingBat,
   Section,
   SectionTitle,
   arrowClass,
@@ -115,34 +113,33 @@ const FAQS = [
 
 // Full paths, so the footer also works on the other pages that share it (such as /developers).
 const FOOTER_LINKS = [
-  {
-    title: 'Product',
-    links: [
-      ['How it works', '/#how-it-works'],
-      ['Features', '/#features'],
-      ['Pricing', '/#pricing'],
-      ['FAQ', '/#faq'],
-    ],
-  },
-  {
-    title: 'Developers',
-    links: [
-      ['API docs', '/developers'],
-      ['API & usage', '/developers/dashboard'],
-    ],
-  },
-  {
-    title: 'Company',
-    links: [
-      // NEXT_PUBLIC_CONTACT_EMAIL, once it is set.
-      ['Contact', contactHref() || '#'],
-      ['Terms', '/terms'],
-      ['Privacy', '/privacy'],
-      ['Refunds', '/refunds'],
-    ],
-  },
+  ['How it works', '/#how-it-works'],
+  ['Features', '/#features'],
+  ['Pricing', '/#pricing'],
+  ['FAQ', '/#faq'],
+  ['Developers', '/developers'],
+  ['Terms', '/terms'],
+  ['Privacy', '/privacy'],
+  ['Refunds', '/refunds'],
 ]
 
+const lead = 'mt-4 max-w-[640px] text-[17px] leading-relaxed text-bk-muted'
+const bodyText = 'mt-2 text-[15.5px] leading-[1.6] text-bk-muted'
+
+/** Columns under a dark rule, as the reference's steps: a short title and a line or two each. */
+function RuledColumns({ items, className = '' }) {
+  return (
+    <ol {...reveal(2)} className={cn('grid gap-x-8 gap-y-8 md:grid-cols-3', className)}>
+      {items.map((item, i) => (
+        <li key={item.title} className="border-t-[3px] border-bk-fg pt-4">
+          {item.number !== false && <p className="text-[13px] font-semibold tabular-nums text-bk-muted">{i + 1}</p>}
+          <h3 className="mt-0.5 text-[17px] font-bold leading-snug">{item.title}</h3>
+          <p className={bodyText}>{item.body}</p>
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 function WebsiteForm() {
   // A plain GET form, so it works before hydration: /app?website=...
@@ -150,7 +147,7 @@ function WebsiteForm() {
     <form
       action={START_HREF}
       method="get"
-      className="mx-auto mt-8 flex w-full max-w-[520px] items-center gap-2 rounded-xl border-2 border-bk-fg bg-bk-surface p-1.5 pl-4 transition-shadow focus-within:shadow-[0_0_0_4px_rgb(255_216_77/0.55)] motion-safe:animate-bk-enter sm:p-2 sm:pl-5 lg:mx-0"
+      className="mt-8 flex w-full max-w-[520px] items-center gap-2 rounded-xl border-2 border-bk-fg bg-bk-surface p-1.5 pl-4 transition-shadow focus-within:shadow-[0_0_0_4px_rgb(255_216_77/0.55)] motion-safe:animate-bk-enter sm:p-2 sm:pl-5"
       style={{ animationDelay: '280ms' }}
     >
       <label htmlFor="bk-hero-website" className="sr-only">
@@ -164,11 +161,11 @@ function WebsiteForm() {
         autoComplete="url"
         spellCheck={false}
         placeholder="yourwebsite.com"
-        className="h-11 sm:h-[52px] min-w-0 flex-1 bg-transparent text-[16px] text-bk-fg outline-none placeholder:text-bk-muted/80 sm:text-[18px]"
+        className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-bk-fg outline-none placeholder:text-bk-muted/80 sm:h-[52px] sm:text-[17px]"
       />
       <button
         type="submit"
-        className="h-11 sm:h-[52px] shrink-0 rounded-lg bg-bk-ink px-3.5 text-[15px] min-[380px]:px-4 min-[380px]:text-[16px] font-bold text-bk-butter transition-[background-color,transform] duration-200 hover:bg-black active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg dark:bg-bk-butter dark:text-bk-ink dark:hover:bg-[#FFCD24] sm:px-6 sm:text-[17px]"
+        className="h-11 shrink-0 rounded-lg bg-bk-ink px-3.5 text-[15px] font-bold text-bk-butter transition-[background-color,transform] duration-200 hover:bg-black active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg min-[380px]:px-4 min-[380px]:text-[16px] dark:bg-bk-butter dark:text-bk-ink dark:hover:bg-[#FFCD24] sm:h-[52px] sm:px-6 sm:text-[17px]"
       >
         Add your brand
       </button>
@@ -177,31 +174,31 @@ function WebsiteForm() {
 }
 
 /**
- * The hero: what Batkle does, the website field and what it costs to start, beside posts it made from a website
- * (HeroPosts, over a sun in the brand's colour). A faint dot grid fills the right side, fading out behind the text. The
- * section runs up behind the floating header (64 px, 72 px from sm).
+ * The hero: what Batkle does, the website field and what it costs to start, beside posts made from a sample website
+ * (HeroPosts: hanging from a wire, with the sample sites to try). A light dot grid fills the section. It runs up behind
+ * the floating header (64 px, 72 px from sm).
  */
 function Hero() {
   return (
-    <section className="relative -mt-16 overflow-hidden bg-bk-bg sm:-mt-[72px]">
+    <section className="relative -mt-16 overflow-hidden bg-[#FBFAF7] dark:bg-bk-bg sm:-mt-[72px]">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgb(var(--bk-field))_1.2px,transparent_1.2px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,transparent,black_40%,black_70%,transparent)] lg:[mask-image:linear-gradient(to_right,transparent_30%,black_75%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgb(var(--bk-field)/0.8)_1.1px,transparent_1.1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
       />
-      <Container className="relative grid items-center gap-10 pb-14 pt-[calc(64px_+_44px)] sm:pt-[calc(72px_+_56px)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pb-14 lg:pt-[calc(72px_+_48px)]">
-        <div className="text-center lg:text-left">
-          <h1 className="mx-auto max-w-[11em] font-bk-display text-[length:clamp(36px,9.4vw,52px)] font-bold leading-[1] tracking-[-0.03em] motion-safe:animate-bk-enter lg:mx-0 lg:text-[length:clamp(52px,5vw,76px)]">
+      <Container className="relative grid grid-cols-[minmax(0,1fr)] items-center gap-12 pb-16 pt-[calc(64px_+_40px)] sm:pt-[calc(72px_+_56px)] lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-12 lg:pb-20 lg:pt-[calc(72px_+_64px)]">
+        <div>
+          <h1 className="max-w-[9.5em] font-bk-display text-[length:clamp(42px,10vw,56px)] font-bold leading-[0.98] tracking-[-0.04em] motion-safe:animate-bk-enter lg:text-[length:clamp(52px,4.5vw,68px)]">
             Paste your website. Get posts that feel{' '}
             {/* A yellow band under the words; in dark mode it fills them, with ink text. */}
             <span className="whitespace-nowrap bg-[linear-gradient(transparent_64%,#FFD84D_64%,#FFD84D_96%,transparent_96%)] dark:bg-[linear-gradient(#FFD84D,#FFD84D)] dark:px-[0.06em] dark:text-bk-ink">
               like you.
             </span>
           </h1>
-          <p className="mx-auto mt-5 max-w-[30em] text-[17px] leading-[1.5] text-bk-muted motion-safe:animate-bk-enter sm:text-[19px] lg:mx-0" style={{ animationDelay: '80ms' }}>
+          <p className="mt-6 max-w-[30em] text-[17px] leading-[1.55] text-bk-muted motion-safe:animate-bk-enter" style={{ animationDelay: '80ms' }}>
             Batkle reads your site, then writes and designs Instagram and TikTok posts in your language, colors, fonts and logo.
           </p>
           <WebsiteForm />
-          <p className="mt-3.5 text-[13.5px] font-semibold text-bk-fg/80 motion-safe:animate-bk-enter sm:text-[14px]" style={{ animationDelay: '360ms' }}>
+          <p className="mt-3.5 text-[13.5px] font-semibold text-bk-fg/80 motion-safe:animate-bk-enter" style={{ animationDelay: '360ms' }}>
             <Check aria-hidden="true" className="mr-1.5 inline-block size-4 align-[-3px] text-[#1E8A5A] dark:text-[#4CC38A]" strokeWidth={3} />
             {heroOffer()}
           </p>
@@ -214,21 +211,15 @@ function Hero() {
 
 function HowItWorks() {
   return (
-    <Section id="how-it-works" tone="alt">
-      <Eyebrow>How it works</Eyebrow>
-      <SectionTitle className="max-w-[12em]">From your website to a finished post.</SectionTitle>
-      <p {...reveal(2)} className="mt-4 max-w-[720px] text-[17px] leading-relaxed text-bk-muted">
-        Watch Batkle set up a business and make its first post in that business’s language, logo and colours. Pick
-        another business to watch it again. Sample brands, for illustration.
+    <Section id="how-it-works">
+      <SectionTitle className="max-w-[11em]">Five steps. The first is pasting a link.</SectionTitle>
+      <p {...reveal(2)} className={lead}>
+        Watch Batkle set up a business and make its first post. Pick another business to watch it again. Sample brands,
+        for illustration.
       </p>
       {/* The old #demo links land here. */}
       <div id="demo" className="scroll-mt-24">
         <PostFlow />
-      </div>
-      <div {...reveal(2)} className="mt-10 sm:mt-12">
-        <Link href={START_HREF} className={buttonClass('primary', 'lg')}>
-          Add your brand <ArrowRight className={arrowClass} aria-hidden="true" />
-        </Link>
       </div>
     </Section>
   )
@@ -237,28 +228,28 @@ function HowItWorks() {
 /** The app as it is: the Creation page of one brand, with the sidebar every brand shares. */
 function Studio() {
   return (
-    <Section id="studio">
-      <Eyebrow>Inside Batkle</Eyebrow>
-      <SectionTitle className="max-w-[13em]">One studio per brand, from first idea to scheduled post.</SectionTitle>
-      <p {...reveal(2)} className="mt-4 max-w-[720px] text-[17px] leading-relaxed text-bk-muted">
-        Every brand gets its own workspace: Creation for ideas and posts, a Schedule for what goes out when, a Gallery of
-        AI cutouts, its brand profile and the designs it uses. Switch brands from the sidebar.
-      </p>
-      <div {...reveal(3)} className="mt-10 sm:mt-12">
+    <Section id="studio" tone="alt">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+        <SectionTitle className="max-w-[11em]">One studio per brand, from first idea to scheduled post.</SectionTitle>
+        <p {...reveal(2)} className="max-w-[560px] text-[17px] leading-relaxed text-bk-muted">
+          Every brand gets its own workspace: Creation for ideas and posts, a Schedule for what goes out when, a Gallery
+          of AI cutouts, its brand profile and the designs it uses. Switch brands from the sidebar.
+        </p>
+      </div>
+      <div {...reveal(3)} className="mt-12 sm:mt-14">
         <AppPreview />
       </div>
-      <ol {...reveal(4)} className="mt-6 grid gap-x-8 gap-y-4 text-[15px] leading-relaxed text-bk-muted md:grid-cols-3">
-        <li><span className="font-bold text-bk-fg">Watch it build.</span> Each post goes through its content and design plan, its visuals, then the build.</li>
-        <li><span className="font-bold text-bk-fg">Approve what you like.</span> Approved posts move on to the schedule; the rest you rebuild or edit.</li>
-        <li><span className="font-bold text-bk-fg">See what’s next.</span> Scheduled posts show their day, time and platforms right in the idea list.</li>
-      </ol>
+      <RuledColumns
+        className="mt-12"
+        items={[
+          { title: 'Watch it build', body: 'Each post goes through its content and design plan, its visuals, then the build.', number: false },
+          { title: 'Approve what you like', body: 'Approved posts move on to the schedule; the rest you rebuild or edit.', number: false },
+          { title: 'See what’s next', body: 'Scheduled posts show their day, time and platforms right in the idea list.', number: false },
+        ]}
+      />
     </Section>
   )
 }
-
-const pill = 'inline-flex items-center rounded-full border border-bk-field px-3 py-1 text-[13px]'
-const pillOn = 'inline-flex items-center rounded-full border border-transparent bg-bk-butter px-3 py-1 text-[13px] font-bold text-bk-ink'
-const bodyText = 'mt-3 text-[17px] leading-[1.65] text-bk-muted'
 
 // The brand profile's chapters, in the order the app shows them.
 const PROFILE_CHAPTERS = ['About the business', 'Services & products', 'Projects & work', 'Ideal customers', 'Voice & tone']
@@ -267,7 +258,7 @@ const PROFILE_COLORS = ['#1D5C7A', '#14212B', '#EEF1F2']
 /** The brand profile's header and chapters, as the app shows them for a researched brand. */
 function BrandBookMock() {
   return (
-    <div aria-hidden="true" className="w-full max-w-[300px] shrink-0 overflow-hidden rounded-2xl bg-bk-surface shadow-bk-card">
+    <div aria-hidden="true" className="w-full max-w-[300px] overflow-hidden rounded-xl border border-bk-line bg-bk-surface">
       <div className="flex items-center justify-between gap-3 bg-bk-ink px-4 py-3.5 text-bk-cream dark:bg-[#0C0B10]">
         <span className="min-w-0">
           <span className="block text-[9.5px] font-bold uppercase tracking-[0.14em] text-bk-cream/60">Brand book</span>
@@ -298,18 +289,18 @@ function BrandBookMock() {
   )
 }
 
-// Three designs from the library, rendered for the sample brand, as the design step shows them.
+// Three designs from the library, rendered for Casa Clara (not Cedar Ridge, which the walkthrough and app already show).
 const DESIGN_PICKS = [
-  { name: 'Bold Statement Over Dark Photo', src: '/landing/posts/design-construction-0.webp', on: true },
-  { name: 'Soft Mint Statement', src: '/landing/posts/design-construction-1.webp', on: true },
-  { name: 'Cinematic Double-Exposure', src: '/landing/posts/design-construction-2.webp', on: false },
+  { name: 'Cinematic Double-Exposure', src: '/landing/posts/design-cleaning-0.webp', on: true },
+  { name: 'Soft Mint Statement', src: '/landing/posts/design-cleaning-1.webp', on: true },
+  { name: 'Industrial Backdrop Type', src: '/landing/posts/design-cleaning-2.webp', on: false },
 ]
 
 function DesignPicksMock() {
   return (
-    <ul aria-hidden="true" className="grid w-full max-w-[330px] shrink-0 grid-cols-3 gap-2">
+    <ul aria-hidden="true" className="grid w-full max-w-[330px] grid-cols-3 gap-2">
       {DESIGN_PICKS.map((design) => (
-        <li key={design.name} className={cn('min-w-0 rounded-xl bg-bk-surface p-1.5 shadow-bk-card', design.on && 'ring-2 ring-bk-butter')}>
+        <li key={design.name} className={cn('min-w-0 rounded-xl border bg-bk-surface p-1.5', design.on ? 'border-bk-fg ring-1 ring-bk-fg' : 'border-bk-line')}>
           <span className="relative block aspect-[4/5] overflow-hidden rounded-lg [container-type:inline-size]">
             <img src={design.src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
             <span className={cn('absolute right-[6cqw] top-[6cqw] flex size-[18cqw] items-center justify-center rounded-full border-2', design.on ? 'border-bk-butter bg-bk-butter text-bk-ink' : 'border-white/80 bg-black/20 text-transparent')}>
@@ -326,7 +317,7 @@ function DesignPicksMock() {
 /** The schedule dialog after approving a post: both platforms on, tomorrow evening chosen. */
 function ScheduleMock() {
   return (
-    <div aria-hidden="true" className="w-full max-w-[320px] shrink-0 rounded-2xl bg-bk-surface p-4 shadow-bk-card">
+    <div aria-hidden="true" className="w-full max-w-[320px] rounded-xl border border-bk-line bg-bk-surface p-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-bk-muted">Approved · Schedule it</p>
       <p className="mt-1 font-bk-display text-[15px] font-bold leading-snug tracking-[-0.02em]">Before and after: a full rehab in Austin</p>
       <p className="mt-3 text-[12px] font-bold">Where</p>
@@ -350,98 +341,64 @@ function ScheduleMock() {
   )
 }
 
+function IdeasMock() {
+  return (
+    <ul aria-hidden="true" className="w-full max-w-[380px] divide-y divide-bk-line overflow-hidden rounded-xl border border-bk-line bg-bk-surface text-[14px]">
+      {[
+        ['Service', 'Why every project starts with a site visit'],
+        ['Project', 'Before and after: an Austin rehab'],
+        ['Strength', 'Meet the team behind the work'],
+      ].map(([kind, idea]) => (
+        <li key={kind} className="flex items-center gap-2.5 px-3.5 py-3">
+          <span className="shrink-0 rounded-[5px] bg-bk-chip px-2 py-0.5 text-[12px] font-bold">{kind}</span>
+          <span className="min-w-0">{idea}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// Each feature: what it does, and a real piece of the app or a real render beside it.
+const FEATURES = [
+  { title: 'It learns your brand from your website', body: 'No long setup. Batkle reads your site and writes your brand profile, grounded in your real services and projects. Every chapter stays editable.', visual: <BrandBookMock /> },
+  { title: 'Your language, your tone', body: "Posts come out in your brand's language, European Portuguese and Spanish included, in the tone your website uses.", visual: <LanguagePair /> },
+  { title: 'Ideas from your own business', body: 'Suggestions rotate across your services, projects and strengths. Or describe the post you want.', visual: <IdeasMock /> },
+  { title: 'Designs you choose, in your look', body: 'Pick styles from the Design Library, each learned from real posts and previewed in your colors, fonts and logo. Layouts adapt to every post, so nothing looks like a template.', visual: <DesignPicksMock /> },
+  { id: 'schedule', title: 'Approve, then schedule', body: "Approve the posts you're happy with and pick the day, time and platform: Instagram, TikTok or both. Batkle doesn't publish for you yet. When a post is due, its slides and caption are ready to post.", visual: <ScheduleMock /> },
+  { title: 'Nothing is a flat image', body: 'Text, shapes, images and logo stay editable in the editor, slide by slide. The AI drafts, you decide.', visual: <EditorMock /> },
+  { title: 'AI images and cutouts', body: 'Batkle cuts subjects out of AI images, keeps them in your gallery and builds posts around them. Stock photos and your own photos work too.', visual: <CutoutMock /> },
+  {
+    title: 'Render through an API',
+    body: 'Describe a post as JSON (its text, images and shapes) and get the finished image back with a single API call.',
+    link: ['Read the API docs', '/developers'],
+    visual: <ApiMock />,
+  },
+]
+
+/** Title on the left (it stays in view), and a hairline list of features on the right, each with its picture. */
 function Features() {
   return (
     <Section id="features" tone="alt">
-      <Eyebrow>Features</Eyebrow>
-      <SectionTitle>
-        Built around your brand, <br className="hidden sm:inline" />
-        not around templates.
-      </SectionTitle>
-
-      <div className="mt-12 grid gap-5 sm:mt-14 lg:grid-cols-[minmax(0,1.59fr)_minmax(0,1fr)]">
-        <Card i={2} lift className="flex flex-col gap-7 p-6 sm:flex-row sm:items-center sm:gap-9 sm:p-8">
-          <div className="sm:max-w-[320px]">
-            <CardTitle>It learns your brand from your website</CardTitle>
-            <p className={bodyText}>
-              No long setup. Batkle reads your site and writes your brand profile, grounded in your real services and
-              projects. Every chapter stays editable.
-            </p>
-          </div>
-          <BrandBookMock />
-        </Card>
-
-        <Card i={3} lift className="p-6 sm:p-8">
-          <CardTitle>Your language, your tone</CardTitle>
-          <p className={bodyText}>Posts come out in your brand&apos;s language, European Portuguese and Spanish included, in the tone your website uses.</p>
-          <LanguagePair />
-        </Card>
-      </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.59fr)]">
-        <Card i={0} lift className="p-6 sm:p-8">
-          <CardTitle>Ideas from your own business</CardTitle>
-          <p className={bodyText}>Suggestions rotate across your services, projects and strengths. Or describe the post you want.</p>
-          <ul className="mt-5 divide-y divide-bk-line overflow-hidden rounded-xl bg-bk-alt text-[14px]" aria-label="Example ideas">
-            {[
-              ['Service', 'Why every project starts with a site visit'],
-              ['Project', 'Before and after: an Austin rehab'],
-              ['Strength', 'Meet the team behind the work'],
-            ].map(([kind, idea]) => (
-              <li key={kind} className="flex items-center gap-2.5 px-3.5 py-3">
-                <span className="shrink-0 rounded-[5px] bg-bk-surface px-2 py-0.5 text-[12px] font-bold">{kind}</span>
-                <span className="min-w-0">{idea}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card i={1} lift className="flex flex-col gap-7 p-6 sm:flex-row sm:items-center sm:gap-9 sm:p-8">
-          <div className="sm:max-w-[320px]">
-            <CardTitle>Designs you choose, in your look</CardTitle>
-            <p className={bodyText}>
-              Pick styles from the Design Library, each learned from real posts and previewed in your colors, fonts and
-              logo. Layouts adapt to every post, so nothing looks like a template.
-            </p>
-          </div>
-          <DesignPicksMock />
-        </Card>
-      </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.59fr)_minmax(0,1fr)]">
-        <Card i={0} lift className="flex scroll-mt-24 flex-col gap-7 p-6 sm:flex-row sm:items-center sm:gap-9 sm:p-8">
-          <div id="schedule" className="scroll-mt-24 sm:max-w-[320px]">
-            <CardTitle>Approve, then schedule</CardTitle>
-            <p className={bodyText}>
-              Approve the posts you&apos;re happy with and pick the day, time and platform: Instagram, TikTok or both.
-              Batkle doesn&apos;t publish for you yet. When a post is due, its slides and caption are ready to post.
-            </p>
-          </div>
-          <ScheduleMock />
-        </Card>
-
-        <Card i={1} lift className="p-6 sm:p-8">
-          <CardTitle>Nothing is a flat image</CardTitle>
-          <p className={bodyText}>Text, shapes, images and logo stay editable in the editor, slide by slide. The AI drafts, you decide.</p>
-          <EditorMock />
-        </Card>
-      </div>
-
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <Card i={0} lift className="p-6 sm:p-8">
-          <CardTitle>AI images and cutouts</CardTitle>
-          <p className={bodyText}>Batkle cuts subjects out of AI images, keeps them in your gallery and builds posts around them. Stock photos and your own photos work too.</p>
-          <CutoutMock />
-        </Card>
-
-        <Card i={1} lift className="p-6 sm:p-8">
-          <CardTitle>Render through an API</CardTitle>
-          <p className={bodyText}>Describe a post as JSON (its text, images and shapes) and get the finished image back with a single API call.</p>
-          <ApiMock />
-          <Link href="/developers" className="group mt-5 inline-flex items-center gap-1.5 text-[15px] font-bold underline-offset-4 hover:underline">
-            Read the API docs <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-          </Link>
-        </Card>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.6fr)] lg:gap-16">
+        <div>
+          <SectionTitle className="max-w-[8em] lg:sticky lg:top-28">Everything a post needs before it goes out.</SectionTitle>
+        </div>
+        <ul {...reveal(2)} className="border-t border-bk-fg">
+          {FEATURES.map((feature) => (
+            <li key={feature.title} id={feature.id} className="grid scroll-mt-28 gap-6 border-b border-bk-line py-8 sm:py-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-center md:gap-10">
+              <div>
+                <h3 className="text-[19px] font-bold leading-snug tracking-[-0.01em]">{feature.title}</h3>
+                <p className={bodyText}>{feature.body}</p>
+                {feature.link && (
+                  <Link href={feature.link[1]} className="group mt-4 inline-flex items-center gap-1.5 text-[15px] font-bold underline-offset-4 hover:underline">
+                    {feature.link[0]} <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+              <div className="min-w-0 [&>*]:mt-0">{feature.visual}</div>
+            </li>
+          ))}
+        </ul>
       </div>
     </Section>
   )
@@ -450,22 +407,11 @@ function Features() {
 function WhoItsFor() {
   return (
     <Section id="who-its-for">
-      <Eyebrow>Who it&apos;s for</Eyebrow>
-      <SectionTitle>
-        For teams that post regularly but <br className="hidden md:inline" />
-        don&apos;t want to design every post.
-      </SectionTitle>
-      <p {...reveal(2)} className="mt-4 text-[17px] leading-relaxed text-bk-muted">
+      <SectionTitle className="max-w-[14em]">For teams that post regularly but don&apos;t want to design every post.</SectionTitle>
+      <p {...reveal(2)} className={lead}>
         Construction firms, fintechs, local service companies, creative studios and everyone in between.
       </p>
-      <div className="mt-12 grid gap-5 sm:mt-14 md:grid-cols-3">
-        {AUDIENCES.map((a, i) => (
-          <Card key={a.title} i={i + 3} lift className="p-6 sm:p-7">
-            <CardTitle>{a.title}</CardTitle>
-            <p className="mt-3 text-[17px] leading-relaxed text-bk-muted">{a.body}</p>
-          </Card>
-        ))}
-      </div>
+      <RuledColumns className="mt-12 sm:mt-14" items={AUDIENCES.map(a => ({ ...a, number: false }))} />
     </Section>
   )
 }
@@ -473,30 +419,25 @@ function WhoItsFor() {
 function BeforeAfter() {
   return (
     <Section tone="alt">
-      <SectionTitle>
-        Your posting routine, <br className="hidden sm:inline" />
-        before and after.
-      </SectionTitle>
+      <SectionTitle className="max-w-[11em]">Your posting routine, before and after.</SectionTitle>
       <div className="mt-12 grid gap-5 sm:mt-14 md:grid-cols-2">
-        <Card i={2} className="p-6 sm:p-9">
-          <CardTitle className="text-[21px] text-bk-muted">Without Batkle</CardTitle>
-          <ul className="mt-5 space-y-3.5">
+        <div {...reveal(2)} className="rounded-2xl border border-bk-fg/70 bg-bk-surface p-6 sm:p-8">
+          <CardTitle className="text-[20px] text-bk-muted">Without Batkle</CardTitle>
+          <ul className="mt-5 space-y-3">
             {WITHOUT.map((item) => (
-              <li key={item} className="flex gap-3 text-[17px] text-bk-muted">
+              <li key={item} className="flex gap-3 text-[16px] text-bk-muted">
                 <X className="mt-[3px] size-[18px] shrink-0" aria-hidden="true" />
                 {item}
               </li>
             ))}
           </ul>
-        </Card>
-        <div {...reveal(3)} className="rounded-2xl bg-bk-surface p-6 shadow-bk-pop ring-2 ring-bk-butter sm:p-9">
-          <CardTitle className="text-[21px]">With Batkle</CardTitle>
-          <ul className="mt-5 space-y-3.5">
+        </div>
+        <div {...reveal(3)} className="rounded-2xl border border-bk-ink bg-bk-butter p-6 text-bk-ink sm:p-8">
+          <CardTitle className="text-[20px]">With Batkle</CardTitle>
+          <ul className="mt-5 space-y-3">
             {WITH.map((item) => (
-              <li key={item} className="flex gap-3 text-[17px]">
-                <span className="mt-[2px] flex size-5 shrink-0 items-center justify-center rounded-full bg-bk-butter text-bk-ink">
-                  <Check className="size-3" strokeWidth={3} aria-hidden="true" />
-                </span>
+              <li key={item} className="flex gap-3 text-[16px]">
+                <Check className="mt-[3px] size-[18px] shrink-0" strokeWidth={3} aria-hidden="true" />
                 {item}
               </li>
             ))}
@@ -538,13 +479,13 @@ function PricingNotes() {
   const notes = [creditPackNote(), trialNote()]
   return (
     <div className="mt-12 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-12">
-      <ul {...reveal(2)} className="self-start rounded-2xl border border-bk-line bg-bk-surface px-5 text-[16px] leading-relaxed text-bk-muted sm:px-6">
+      <ul {...reveal(2)} className="self-start border-t border-bk-fg text-[16px] leading-relaxed text-bk-muted">
         {notes.map((note) => (
-          <li key={note.title} className="border-b border-bk-line py-4 last:border-0">
+          <li key={note.title} className="border-b border-bk-line py-4">
             <span className="font-bold text-bk-fg">{note.title}</span> {note.text}
           </li>
         ))}
-        <li className="border-b border-bk-line py-4 last:border-0">
+        <li className="border-b border-bk-line py-4">
           {contact ? (
             <a href={contact} className={noteLink}>
               {CONTACT.label}
@@ -553,14 +494,14 @@ function PricingNotes() {
             <span className="font-bold text-bk-fg">{CONTACT.label}</span>
           )}
         </li>
-        <li className="border-b border-bk-line py-4 last:border-0">
+        <li className="border-b border-bk-line py-4">
           <Link href="/developers" className={noteLink}>
             Developer API
           </Link>
           : separate, pay-as-you-go.
         </li>
       </ul>
-      <div {...reveal(3)} className="rounded-2xl border border-bk-line bg-bk-surface p-6 sm:p-8">
+      <div {...reveal(3)} className="rounded-2xl border border-bk-fg/70 bg-bk-surface p-6 sm:p-8">
         <CardTitle className="text-[21px]">{newsletterTitle()}</CardTitle>
         <p className="mt-2 text-[16px] leading-relaxed text-bk-muted">{newsletterBlurb()}</p>
         <NewsletterForm />
@@ -572,8 +513,7 @@ function PricingNotes() {
 function Pricing() {
   return (
     <Section id="pricing">
-      <Eyebrow>Pricing</Eyebrow>
-      <SectionTitle>Simple pricing, no surprises.</SectionTitle>
+      <SectionTitle className="max-w-[10em]">Start free. Add what you need.</SectionTitle>
       <PricingPlans startHref={START_HREF} intro={pricingIntro()} />
       <PricingNotes />
     </Section>
@@ -583,19 +523,18 @@ function Pricing() {
 function Faq() {
   return (
     <Section id="faq" tone="alt">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,740px)] lg:gap-16">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.6fr)] lg:gap-16">
         <div>
-          <Eyebrow>FAQ</Eyebrow>
-          <SectionTitle className="max-w-[7.6em]">Frequently asked questions</SectionTitle>
+          <SectionTitle className="max-w-[8em] lg:sticky lg:top-28">Questions people ask first.</SectionTitle>
         </div>
-        <div {...reveal(2)} className="self-start rounded-2xl bg-bk-surface px-5 shadow-bk-card sm:px-7">
+        <div {...reveal(2)} className="border-t border-bk-fg">
           {FAQS.map((item) => (
-            <details key={item.q} className="bk-faq group border-b border-bk-line last:border-0">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-[22px] text-[17px] font-bold transition-colors can-hover:text-bk-fg/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg sm:text-[18px] [&::-webkit-details-marker]:hidden">
+            <details key={item.q} className="bk-faq group border-b border-bk-line">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[16.5px] font-bold transition-colors can-hover:text-bk-fg/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg [&::-webkit-details-marker]:hidden">
                 {item.q}
-                <Plus className="size-5 shrink-0 transition-transform duration-300 group-open:rotate-45" aria-hidden="true" />
+                <Plus className="size-[18px] shrink-0 transition-transform duration-300 group-open:rotate-45" aria-hidden="true" />
               </summary>
-              <p className="bk-faq-answer -mt-1 max-w-[620px] pb-6 text-[17px] leading-relaxed text-bk-muted">{item.a}</p>
+              <p className="bk-faq-answer -mt-1 max-w-[640px] pb-5 text-[16px] leading-relaxed text-bk-muted">{item.a}</p>
             </details>
           ))}
         </div>
@@ -606,21 +545,18 @@ function Faq() {
 
 function FinalCta() {
   return (
-    <section className="bg-bk-bg pb-20 sm:pb-28 lg:pb-[120px]">
+    <section className="border-t border-bk-line bg-bk-bg py-20 sm:py-28">
       <Container>
-        <div {...reveal(0)} className="relative overflow-hidden rounded-[20px] bg-bk-ink px-6 pb-14 pt-32 sm:px-12 sm:py-20 lg:px-16 lg:py-[84px] dark:bg-bk-surface dark:ring-1 dark:ring-inset dark:ring-bk-line">
-          <HangingBat
-            className="absolute right-8 top-0 text-[44px] text-bk-butter sm:right-[10%] sm:text-[60px]"
-            stemClassName="h-[44px] sm:h-[96px]"
-          />
-          <h2 className="font-bk-display text-[clamp(34px,4vw,54px)] font-bold leading-[1.05] tracking-[-0.02em] text-bk-cream">
-            Paste your website. <br className="hidden sm:inline" />
-            Get your first post.
-          </h2>
-          <p className="mt-6 max-w-[520px] text-[18px] leading-relaxed text-[#C4C1CE] sm:text-[19px]">
-            Batkle learns your brand, drafts the ideas and designs the posts. You review, approve and schedule them.
-          </p>
-          <Link href={START_HREF} className={buttonClass('primary', 'lg', 'mt-8')}>
+        <div {...reveal(0)} className="grid items-center gap-8 rounded-[24px] bg-bk-ink px-6 py-12 sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-12 lg:px-16 dark:bg-bk-surface dark:ring-1 dark:ring-inset dark:ring-bk-line">
+          <div>
+            <h2 className="max-w-[13em] font-bk-display text-[clamp(32px,4vw,54px)] font-bold leading-[1.02] tracking-[-0.04em] text-bk-cream">
+              Your website already says who you are. <span className="text-bk-butter">Hang it up.</span>
+            </h2>
+            <p className="mt-4 max-w-[34em] text-[16px] leading-relaxed text-[#C4C1CE]">
+              Paste the link and see your first posts. Free to start, no card needed.
+            </p>
+          </div>
+          <Link href={START_HREF} className={buttonClass('primary', 'lg', 'justify-self-start lg:justify-self-end')}>
             Add your brand <ArrowRight className={arrowClass} aria-hidden="true" />
           </Link>
         </div>
@@ -629,36 +565,26 @@ function FinalCta() {
   )
 }
 
+/** One row: the logo, the links (legal pages included) and the year. Shared by the landing, developer and legal pages. */
 export function Footer() {
+  const contact = contactHref()
   return (
-    <footer className="bg-bk-alt">
-      <Container className="flex flex-col gap-12 py-14 sm:py-16 md:flex-row md:justify-between">
-        <div>
-          <BatkleLogo size={34} />
-          <p className="mt-4 max-w-[300px] text-[15px] leading-relaxed text-bk-muted">
-            On-brand Instagram posts and carousels, drafted by AI and finished by you.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-x-12 gap-y-10 sm:flex sm:gap-16">
-          {FOOTER_LINKS.map((group) => (
-            <nav key={group.title} aria-label={group.title}>
-              <p className="text-[13px] font-bold uppercase tracking-[0.12em] text-bk-muted">{group.title}</p>
-              <ul className="mt-5 space-y-3.5">
-                {group.links.map(([label, href]) => (
-                  <li key={label}>
-                    <Link href={href} className="text-[15px] text-bk-fg/90 transition-colors hover:text-bk-fg hover:underline hover:underline-offset-4">
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ))}
-        </div>
+    <footer className="border-t border-bk-line bg-bk-bg">
+      <Container className="flex flex-col gap-6 py-10 md:flex-row md:items-center md:justify-between">
+        <BatkleLogo size={28} />
+        <nav aria-label="Footer">
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
+            {[...FOOTER_LINKS, ...(contact ? [['Contact', contact]] : [])].map(([label, href]) => (
+              <li key={label}>
+                <Link href={href} className="text-bk-muted transition-colors hover:text-bk-fg">
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <p className="text-[14px] text-bk-muted">© {new Date().getFullYear()} Batkle</p>
       </Container>
-      <div>
-        <Container className="pb-8 text-[14px] text-bk-muted">© {new Date().getFullYear()} Batkle. All rights reserved.</Container>
-      </div>
     </footer>
   )
 }

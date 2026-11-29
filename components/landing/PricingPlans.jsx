@@ -3,7 +3,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Check, Minus } from 'lucide-react'
 import { PLANS, PLAN_IDS, pricingRows } from '@/lib/billing/plans'
-import { buttonClass, cn, displayClass, liftClass, reveal } from './brand'
+import { buttonClass, cn, displayClass, reveal } from './brand'
 import { planCta, planHighlights, priceParts, yearlySavingLabel } from './pricingText'
 
 const INTERVAL_OPTIONS = [
@@ -48,16 +48,18 @@ function PlanCard({ plan, interval, startHref, i }) {
     <div
       {...reveal(i + 2)}
       className={cn(
-        // Hairline boxes: plans are compared side by side, line by line, like the table below.
-        'relative flex flex-col rounded-2xl border bg-bk-surface p-6 lg:p-8',
-        plan.popular ? 'border-bk-fg shadow-bk-pop' : 'border-bk-line',
-        liftClass,
+        // Hairline boxes: plans are compared side by side, line by line. The recommended plan is filled yellow, with ink
+        // text in both themes (muted text and rules turn to ink tints on it).
+        'relative flex flex-col rounded-2xl border p-6 lg:p-8',
+        plan.popular
+          ? 'border-bk-ink bg-bk-butter text-bk-ink [&_.border-bk-line]:border-bk-ink/15 [&_.text-bk-muted]:text-bk-ink/70'
+          : 'border-bk-fg/70 bg-bk-surface',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-bk-display text-[19px] font-bold tracking-[-0.02em]">{plan.name}</h3>
         {plan.popular && (
-          <span className="rounded-full bg-bk-butter px-3 py-1 text-[12px] font-bold text-bk-ink md:absolute md:right-5 md:top-0 md:-translate-y-1/2 lg:static lg:translate-y-0">
+          <span className="rounded-full bg-bk-ink px-3 py-1 text-[12px] font-bold text-bk-butter">
             Recommended
           </span>
         )}
@@ -81,7 +83,7 @@ function PlanCard({ plan, interval, startHref, i }) {
         ))}
       </ul>
       <div className="mt-auto pt-8">
-        <Link href={cta.href} className={buttonClass(plan.popular ? 'primary' : 'outline', 'md', 'w-full')}>
+        <Link href={cta.href} className={buttonClass(plan.popular ? 'ink' : 'outline', 'md', 'w-full')}>
           {cta.label}
         </Link>
         <p className="mt-3 text-center text-[13px] text-bk-muted">{cta.note}</p>

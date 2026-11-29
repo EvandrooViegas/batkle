@@ -93,3 +93,30 @@ html.bk-theme-vt::view-transition-new(root) {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* HeroPosts: the next business's post dissolves in over the last one, which stays put underneath (so nothing dips or
+   ghosts). The card fades in from a soft blur while its picture settles from slightly larger; the card's edges never
+   move. Duration and delay are set inline. */
+.bk-dissolve {
+  animation-name: bk-dissolve;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+.bk-dissolve > img {
+  animation: inherit;
+  animation-name: bk-dissolve-zoom;
+}
+@keyframes bk-dissolve {
+  from { opacity: 0; filter: blur(5px); }
+  to { opacity: 1; filter: blur(0); }
+}
+@keyframes bk-dissolve-zoom {
+  from { transform: scale(1.04); }
+  to { transform: scale(1); }
+}
+
+/* HeroPosts: a post swaying gently from its clip on the wire. */
+@keyframes bk-sway {
+  from { transform: rotate(-1.3deg); }
+  to { transform: rotate(1.3deg); }
+}

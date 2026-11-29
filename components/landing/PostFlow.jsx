@@ -289,8 +289,7 @@ function SiteMock({ brand, t, running, flip }) {
       </div>
       {live && (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-full motion-reduce:hidden" style={{ animation: 'bk-scan 2.8s linear 0.3s both', animationPlayState: running ? 'running' : 'paused' }}>
-          <div className="h-14 bg-gradient-to-b from-transparent to-[#FFD84D]/25" />
-          <div className="h-[2px] bg-bk-butter shadow-[0_0_10px_#FFD84D]" />
+          <div className="h-[2px] bg-bk-butter" />
         </div>
       )}
     </div>
@@ -500,7 +499,7 @@ function PostPanel({ brand, t, flip, code, setCode }) {
           />
           {live && (
             <div className="pointer-events-none absolute inset-x-0 top-0 h-full motion-reduce:hidden" style={{ transform: built ? 'translateY(100%)' : 'translateY(0)', opacity: built && !ready ? 1 : 0, transition: 'transform 1000ms linear, opacity 200ms' }}>
-              <div className="h-[2px] bg-bk-butter shadow-[0_0_12px_#FFD84D]" />
+              <div className="h-[2px] bg-bk-butter" />
             </div>
           )}
         </div>
@@ -712,8 +711,9 @@ export default function PostFlow() {
         )}
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
-        <ol className="hidden lg:block">
+      <div className="mt-8">
+        {/* Wide screens: the five steps in a row, each under a rule that fills while it plays. */}
+        <ol className="hidden grid-cols-5 gap-5 lg:grid">
           {STEPS.map((s, i) => {
             const state = stateOf(i)
             return (
@@ -722,37 +722,21 @@ export default function PostFlow() {
                   type="button"
                   onClick={() => go(i)}
                   aria-current={i === step ? 'step' : undefined}
-                  className={cn('group flex w-full gap-3.5 rounded-xl px-3 py-3 text-left transition-[background-color,box-shadow] focus-visible:outline focus-visible:outline-2 focus-visible:outline-bk-fg', i === step ? raisedClass : 'hover:bg-bk-surface/60')}
+                  className="group block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bk-fg"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'flex size-7 shrink-0 items-center justify-center rounded-full border text-[12.5px] font-bold tabular-nums transition-colors duration-300',
-                      state === 'done' && 'border-transparent bg-bk-fg text-bk-bg',
-                      state === 'active' && 'border-transparent bg-bk-butter text-bk-ink',
-                      state === 'pending' && 'border-bk-field text-bk-muted',
-                    )}
-                  >
-                    {state === 'done' && i !== step ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+                  <span className="block h-[3px] overflow-hidden bg-bk-line" aria-hidden="true">
+                    <Fill state={state} ms={s.ms} running={running} playKey={playKey} />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={cn('block text-[15.5px] font-bold leading-snug', state === 'pending' && 'text-bk-fg/60')}>{s.title}</span>
-                    <span className={cn('grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none', i === step ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
-                      <span className="overflow-hidden">
-                        <span className="mt-1 block text-[14px] leading-snug text-bk-muted">{s.text}</span>
-                        <span className="mt-2.5 block h-[3px] overflow-hidden rounded-full bg-bk-field" aria-hidden="true">
-                          <Fill state={state} ms={s.ms} running={running} playKey={playKey} />
-                        </span>
-                      </span>
-                    </span>
-                  </span>
+                  <span className="mt-3 block text-[13px] font-semibold tabular-nums text-bk-muted">{i + 1}</span>
+                  <span className={cn('mt-0.5 block text-[16px] font-bold leading-snug transition-colors', state === 'pending' ? 'text-bk-fg/55 group-hover:text-bk-fg/80' : 'text-bk-fg')}>{s.title}</span>
+                  <span className="mt-1 block text-[13.5px] leading-snug text-bk-muted">{s.text}</span>
                 </button>
               </li>
             )
           })}
         </ol>
 
-        <div className="min-w-0">
+        <div className="min-w-0 lg:mt-8">
           <div className="mb-4 lg:hidden">
             <ol className="grid grid-cols-5 gap-1.5">
               {STEPS.map((s, i) => (
@@ -770,7 +754,7 @@ export default function PostFlow() {
           </div>
 
           {/* Tall enough for the tallest step, so the page below never moves while the demo plays. */}
-          <div className="relative flex min-h-[700px] items-center overflow-hidden rounded-2xl bg-bk-surface bg-[radial-gradient(rgb(var(--bk-line))_1px,transparent_1px)] p-5 shadow-bk-card [background-size:18px_18px] sm:min-h-[540px] sm:p-8 lg:min-h-[520px]">
+          <div className="relative flex min-h-[700px] items-center overflow-hidden rounded-2xl border border-bk-line bg-bk-surface bg-[radial-gradient(rgb(var(--bk-line))_1px,transparent_1px)] p-5 [background-size:18px_18px] sm:min-h-[540px] sm:p-8 lg:min-h-[520px]">
             <div key={`${brandIndex}-${step}`} className="flex w-full">
               <Panel brand={brand} t={shownT} running={running} flip={flip} code={code} setCode={setCode} />
             </div>
