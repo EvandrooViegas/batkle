@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, BellRing, CalendarClock, CalendarDays, Copy, Download, Info, List, Loader2, Share2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { PLATFORMS, defaultScheduleView, formatWhen, groupSchedule, scheduleState } from '@/lib/client/schedule'
+import { PLATFORMS, defaultScheduleView, entryKind, formatWhen, groupSchedule, isStoryEntry, scheduleState } from '@/lib/client/schedule'
 import { cn } from '@/lib/utils'
 import { usePopup } from '../popup'
 import { EmptyState, Notice, PageHeader, SegmentedTabs, appButton, pageInner, pageShell, panelClass } from '../ui'
@@ -75,9 +75,10 @@ function Section({ id, title, description, count, children }) {
  * One approved post: its first slide, where it stands, and the actions that fit its state. A due post, or the one a
  * reminder linked to (`highlight`), offers everything to post it by hand: Post now on phones that can share files,
  * Download, Copy caption and marking it posted. As a `card` (the calendar's post popup) it is stacked, and a scheduled
- * post offers all of that before it is due too.
+ * post offers all of that before it is due too. A story has no caption, so it has nothing to copy.
  */
 function ScheduleRow({ entry, canvas, state, busy, highlight, card = false, shareable, ready, onEdit, onDownload, onCopy, onPostNow, onPosted, onUnpost, onRemove }) {
+  const story = isStoryEntry(entry, canvas)
   const href = editorHref(canvas || { id: entry.canvasId })
   const working = action => busy === `${entry.id}:${action}`
   const any = Boolean(busy?.startsWith(`${entry.id}:`))
@@ -105,10 +106,10 @@ function ScheduleRow({ entry, canvas, state, busy, highlight, card = false, shar
               <BellRing aria-hidden="true" className="size-3.5" />From your reminder
             </p>
           )}
-          <p className="text-[12px] font-semibold text-bk-muted">{entry.format === 'carousel' ? `Carousel · ${entry.slides} slides` : 'Single post'}</p>
+          <p className="text-[12px] font-semibold text-bk-muted">{entryKind(entry, canvas)}</p>
           <h3 className="mt-0.5 line-clamp-2 font-bk-display text-[15px] font-bold leading-snug tracking-[-0.015em]">{entry.topic || 'Untitled post'}</h3>
           <ScheduleLine state={state} entry={entry} className="mt-1.5" />
-          {entry.caption && <p className="mt-1 line-clamp-1 text-[12.5px] text-bk-muted">{entry.caption}</p>}
+          {entry.caption && !story && <p className="mt-1 line-clamp-1 text-[12.5px] text-bk-muted">{entry.caption}</p>}
           {handOut && entry.platforms?.length > 0 && (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-[12.5px] font-semibold">
               {PLATFORMS.filter(p => entry.platforms.includes(p.id)).map(p => (
@@ -121,7 +122,7 @@ function ScheduleRow({ entry, canvas, state, busy, highlight, card = false, shar
         </div>
       </div>
 
-      <div className={cn('flex flex-wrap items-center gap-2', !card && 'md:shrink-0 md:justify-end')}>
+      <div data-guide="schedule-post" className={cn('flex flex-wrap items-center gap-2', !card && 'md:shrink-0 md:justify-end')}>
         {handOut && (
           <>
             {shareable && (
@@ -132,9 +133,9 @@ function ScheduleRow({ entry, canvas, state, busy, highlight, card = false, shar
             )}
             <button type="button" onClick={onDownload} disabled={any} className={appButton('outline', 'sm')}>
               {working('download') ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-              {entry.format === 'carousel' ? 'Download slides' : 'Download'}
+              {entry.format === 'carousel' ? (story ? 'Download frames' : 'Download slides') : 'Download'}
             </button>
-            <button type="button" onClick={onCopy} className={appButton('outline', 'sm')}><Copy className="size-3.5" />Copy caption</button>
+            {!story && <button type="button" onClick={onCopy} className={appButton('outline', 'sm')}><Copy className="size-3.5" />Copy caption</button>}
             {canEdit && (
               <>
                 <button type="button" onClick={onPosted} disabled={any} className={appButton(shareable ? 'outline' : 'primary', 'sm')}>
@@ -265,15 +266,17 @@ export default function SchedulePage({ flowId, brandName = 'Your brand' }) {
     if (removed) toast.success('Removed from the schedule')
   }
 
+  // A story is shared as its frames alone: there is no caption to copy.
   const share = entry => run(entry, 'share', async () => {
-    const { result, copied } = await postNow(entry)
+    const story = isStoryEntry(entry, canvases[entry.canvasId])
+    const { result, copied } = await postNow(entry, { withCaption: !story })
     if (result === 'ready') {
       setReady(current => ({ ...current, [entry.id]: true }))
-      toast('The slides are ready. Tap Share now to post them.')
+      toast(`The ${story ? 'frames' : 'slides'} are ready. Tap Share now to post them.`)
       return
     }
     setReady(({ [entry.id]: _, ...rest }) => rest)
-    if (result === 'shared') toast.success(copied ? 'Caption copied. Paste it in when you post.' : 'Shared. Copy the caption before you post.')
+    if (result === 'shared') toast.success(copied ? 'Caption copied. Paste it in when you post.' : story ? 'Shared.' : 'Shared. Copy the caption before you post.')
     else if (copied) toast('Caption copied.')
   })
 
@@ -371,14 +374,15 @@ export default function SchedulePage({ flowId, brandName = 'Your brand' }) {
           </Notice>
         )}
         {empty && (
-          <EmptyState
-            icon={CalendarClock}
-            title="Nothing approved yet"
-            className="mt-7"
-            action={<Link href={`/app/${flowId}/creation`} className={appButton('primary', 'md')}>Go to Creation</Link>}
-          >
-            Approve a finished post in Creation and it shows up here, ready to schedule for Instagram, TikTok or both.
-          </EmptyState>
+          <div data-guide="schedule-empty" className="mt-7">
+            <EmptyState
+              icon={CalendarClock}
+              title="Nothing approved yet"
+              action={<Link href={`/app/${flowId}/creation`} className={appButton('primary', 'md')}>Go to Creation</Link>}
+            >
+              Approve a finished post in Creation and it shows up here, ready to schedule for Instagram, TikTok or both.
+            </EmptyState>
+          </div>
         )}
 
         {hasPosts && view === 'calendar' ? (

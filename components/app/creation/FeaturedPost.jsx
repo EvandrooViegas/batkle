@@ -67,13 +67,13 @@ export function FeaturedPost({ idea, status, approval, onApproval, onPreview, on
             <a href={href} target="_blank" rel="noopener noreferrer" className={appButton('onDark', 'md')}>Open last {w.noun}</a>
           )}
           {approvalFirst && (
-            <button type="button" onClick={onApproval} className={appButton('primary', 'md')}>
+            <button type="button" data-guide="approve" onClick={onApproval} className={appButton('primary', 'md')}>
               {action.kind === 'approve' ? <Check className="size-4" strokeWidth={3} /> : <CalendarClock className="size-4" />}{action.label}
             </button>
           )}
           {(phase === 'ready' || phase === 'building') && (
             href
-              ? canEdit && <a href={href} target="_blank" rel="noopener noreferrer" className={appButton(approvalFirst ? 'onDark' : 'primary', 'md')}>Open in editor</a>
+              ? canEdit && <a href={href} target="_blank" rel="noopener noreferrer" data-guide="open-editor" className={appButton(approvalFirst ? 'onDark' : 'primary', 'md')}>Open in editor</a>
               : <span className={appButton('primary', 'md', 'pointer-events-none opacity-80')}><Loader2 className="size-3.5 animate-spin" />Building…</span>
           )}
           {action && !approvalFirst && (

@@ -1,4 +1,5 @@
 // Shared Batkle landing primitives. No hooks, so these render on the server too.
+import { panelClass } from '@/components/app/ui'
 
 export function cn(...parts) {
   return parts.filter(Boolean).join(' ')
@@ -13,7 +14,8 @@ export function Section({ id, tone = 'bg', className = '', children }) {
     <section
       id={id}
       className={cn(
-        'scroll-mt-16 border-t border-bk-line py-20 sm:py-28 lg:py-[120px]',
+        // No hairline between sections: they alternate tones, as the app separates areas by surface, not by lines.
+        'scroll-mt-24 py-20 sm:py-28 lg:py-[120px]',
         tone === 'alt' ? 'bg-bk-alt' : 'bg-bk-bg',
         className,
       )}
@@ -53,12 +55,12 @@ export function CardTitle({ as: Tag = 'h3', className = '', children }) {
 export const liftClass =
   'transition-[transform,box-shadow] duration-300 ease-out can-hover:-translate-y-1 can-hover:shadow-bk-pop'
 
-/** `i` sets the reveal stagger; `lift` raises the card on hover. */
+/** The app's raised card (panelClass): no hairline border. `i` sets the reveal stagger; `lift` raises it on hover. */
 export function Card({ as: Tag = 'div', i = 0, lift = false, className = '', children }) {
   return (
     <Tag
       {...reveal(i)}
-      className={cn('rounded-2xl border border-bk-line bg-bk-surface shadow-bk-card', lift && liftClass, className)}
+      className={cn(panelClass, lift && liftClass, className)}
     >
       {children}
     </Tag>

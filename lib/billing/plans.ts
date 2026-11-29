@@ -72,9 +72,9 @@ export const PAID_PLAN_IDS: PlanId[] = ['pro', 'business']
 export const INTERVALS: Interval[] = ['month', 'year']
 
 /**
- * Features shown as "Coming soon": built but not launched (text reminders,
- * until Twilio is set up). Taking textReminders out turns texts back on everywhere: the plan cards, the comparison
- * table, the trial text, the usage tile, the reminder settings and the phone number in onboarding.
+ * Features built but not launched (text reminders, until Twilio is set up): customers don't see them anywhere. Taking
+ * textReminders out turns texts back on everywhere: the plan cards, the comparison table, the trial text, the usage
+ * tile, the reminder settings and the phone number in onboarding.
  */
 export const COMING_SOON: Feature[] = ['textReminders']
 
@@ -161,8 +161,6 @@ export interface PricingRow {
   label: string
   /** One value per plan, in PLAN_IDS order: text, or true / false for a tick or a dash. */
   values: (string | boolean)[]
-  /** A feature not built yet: its values are "Coming soon" or false, never true. */
-  comingSoon?: boolean
 }
 
 /** The comparison table, as the pricing page and the plan settings show it. */
@@ -178,9 +176,7 @@ export function pricingRows(): PricingRow[] {
     { label: 'Download slides and copy caption', values: each(() => true) },
     { label: 'Schedule calendar', values: each(p => p.scheduling) },
     { label: 'Email reminders', values: each(p => p.emailReminders) },
-    isComingSoon('textReminders')
-      ? { label: 'Text reminders', values: each(p => (p.textReminders ? 'Coming soon' : false)), comingSoon: true }
-      : { label: 'Text reminders', values: each(p => (p.textReminders ? `${p.textReminders} a month` : false)) },
+    ...(isComingSoon('textReminders') ? [] : [{ label: 'Text reminders', values: each(p => (p.textReminders ? `${p.textReminders} a month` : false)) }]),
     { label: 'Create and share your own designs', values: each(p => p.customDesigns) },
     { label: 'Designs published by other members', values: each(p => (p.customDesigns ? true : 'Browse only')) },
     { label: 'Posts in the voice of your own posts', values: each(p => p.postVoice) },

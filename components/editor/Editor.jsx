@@ -43,6 +43,7 @@ import {
 } from './properties'
 import { SlideStrip } from './SlideStrip'
 import { StylesPanel } from './StylesPanel'
+import { guideStepSeen } from '@/lib/client/guide'
 
 const menuItem = 'gap-2.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold focus:bg-bk-alt focus:text-bk-fg'
 const LAYERS_MIME = 'application/x-batkle-layers'
@@ -495,6 +496,8 @@ export default function Editor() {
         setSavedString(saved)
         historyRef.current = { past: [], future: [] }
         setCanvasState(state)
+        // A post opened here ticks the getting-started guide's editor step (not a Design Library design).
+        if (!data.globalDesignEditor) guideStepSeen('editor')
       })
       .catch(() => { if (live) setLoadError('This post could not be loaded. Check your connection and try again.') })
     return () => { live = false }
@@ -1133,6 +1136,10 @@ export default function Editor() {
   const save = useCallback(() => {
     if (savingRef.current) { saveAgainRef.current = true; return savingRef.current }
     const run = (async () => {
+      // Start on the next tick, so savingRef holds this run before it can end. A save with nothing to send (Download
+      // or Ctrl+S with no changes) otherwise ended at once, before savingRef was set, and left it set for good: every
+      // later save, autosave and download then returned straight away without saving anything.
+      await null
       try {
         do {
           saveAgainRef.current = false
@@ -1198,6 +1205,7 @@ export default function Editor() {
       a.download = `${name}.${carousel ? 'zip' : 'png'}`
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 2000)
+      if (!canvas.globalDesignEditor) guideStepSeen('publish')
     } catch (e) {
       toast.error(e.message)
     } finally {

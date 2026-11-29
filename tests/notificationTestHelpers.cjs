@@ -80,6 +80,11 @@ function apply(doc, update, inserting) {
   for (const [path, value] of Object.entries(update.$set || {})) put(doc, path, structuredClone(value))
   for (const path of Object.keys(update.$unset || {})) drop(doc, path)
   for (const [path, n] of Object.entries(update.$inc || {})) put(doc, path, (get(doc, path) || 0) + n)
+  for (const [path, value] of Object.entries(update.$addToSet || {})) {
+    const list = Array.isArray(get(doc, path)) ? get(doc, path) : []
+    for (const item of isPlain(value) && '$each' in value ? value.$each : [value]) if (!list.some(x => same(x, item))) list.push(structuredClone(item))
+    put(doc, path, list)
+  }
   if (inserting) for (const [path, value] of Object.entries(update.$setOnInsert || {})) put(doc, path, structuredClone(value))
 }
 

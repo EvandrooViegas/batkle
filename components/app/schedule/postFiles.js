@@ -70,13 +70,14 @@ export function canPostFromPhone() {
 }
 
 /**
- * Post now: copies the caption and opens the share sheet with the slides. Resolves to `{ result, copied }`, where
+ * Post now: copies the caption (unless `withCaption` is false, for a story) and opens the share sheet with the slides.
+ * Resolves to `{ result, copied }`, where
  * result is 'shared', 'cancelled', or 'ready' when preparing took so long that the browser wants another tap before
  * it shares (the slides are ready then, so the next tap opens the sheet at once). Throws with a message for people.
  */
-export async function postNow(entry) {
-  // Started inside the tap, before anything slow: clipboards only accept writes right after one.
-  const copying = copyCaption(entry).then(() => true, () => false)
+export async function postNow(entry, { withCaption = true } = {}) {
+  // Started inside the tap, before anything slow: clipboards only accept writes right after one. A story has no caption.
+  const copying = withCaption ? copyCaption(entry).then(() => true, () => false) : Promise.resolve(false)
   const files = await slideFiles(entry)
   if (!navigator.canShare?.({ files })) throw new Error('This phone can’t share these slides. Download them instead.')
   try {

@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowRight, ImagePlus, Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { fillSlots, starterKey, starterPool } from '@/lib/client/ideaStarters'
 import { ACCEPTED_TYPES, discardPostImage, imageFiles, uploadPostImage } from '@/lib/client/postImages'
 import { MAX_PHOTOS_PER_POST, PLANS, cheapestPlanForPhotos } from '@/lib/billing/plans'
 import { appButton } from '../ui'
@@ -12,8 +13,28 @@ import UpgradeNotice from '../billing/UpgradeNotice'
 import { AUTO_SETTINGS, PostSettings, languageOption } from './PostSettings'
 import { surfaceWords } from './surface'
 
-const STARTERS = ['Before and after of a recent project', 'Explain one of our services', 'Meet the team']
 const MAX = 600
+
+/**
+ * The "Try:" suggestions: the first unused ones until one is clicked, then each clicked one is replaced where it stood.
+ * Ideas already written from a suggestion (`usedRequests`, their typed text) count as used, on any device.
+ */
+function useStarters(brand, usedRequests) {
+  const pool = useMemo(() => starterPool(brand), [brand])
+  const [clicked, setClicked] = useState([])
+  const shown = useRef([])
+  const slots = useMemo(() => {
+    const used = new Set([...(usedRequests || []).map(starterKey), ...clicked])
+    const next = fillSlots(clicked.length ? shown.current : [], pool, used, clicked[clicked.length - 1])
+    shown.current = next
+    return next
+  }, [pool, usedRequests, clicked])
+  const use = useCallback(starter => {
+    const key = starterKey(starter)
+    setClicked(list => [...list.filter(k => k !== key), key])
+  }, [])
+  return { slots, use, swapped: clicked.length > 0 }
+}
 
 /** A concrete example for the placeholder, taken from the brand's own projects or services. */
 function exampleFor(brand) {
@@ -128,11 +149,14 @@ function PhotoTile({ photo, onRemove }) {
 
 /**
  * The user's own idea (or none), the photos it should show (as many as the plan allows) and the post settings
- * (format, slides, images, design, language). "Create idea" writes a brief from the idea, the photos and the brand
- * profile, then builds the post; "Generate another idea" only suggests one.
+ * (format, slides, images, design, language). "Create post" writes a brief from the idea (or Batkle's own idea when the
+ * box is empty), the photos and the brand profile, then makes the post. The other button only adds the idea to the list,
+ * to make later: "Save for later" keeps the typed idea, "Suggest an idea" asks Batkle for one. Writing an idea is free.
  */
-export function IdeaComposer({ brandContext, brandId, disabled, busy, hasIdeas, onCreate, onSuggest, className = '' }) {
+export function IdeaComposer({ brandContext, brandId, disabled, busy, usedRequests, onCreate, onSave, className = '' }) {
   const [text, setText] = useState('')
+  const typed = text.trim().length > 0
+  const starters = useStarters(brandContext, usedRequests)
   const [settings, setSettings] = useState(AUTO_SETTINGS)
   // The words follow what the settings make: posts (the default) or stories.
   const w = surfaceWords(settings.kind === 'story' ? 'story' : 'post')
@@ -205,10 +229,11 @@ export function IdeaComposer({ brandContext, brandId, disabled, busy, hasIdeas, 
     const idea = await onCreate({ request: text.trim(), ...request() })
     if (idea) { setText(''); release() }
   }
-  const suggest = async () => {
+  // The typed idea goes on the list as it is; an empty box asks Batkle for one. Neither makes the post yet.
+  const save = async () => {
     if (blocked) return
-    const idea = await onSuggest(request())
-    if (idea) release()
+    const idea = await onSave({ request: text.trim(), ...request() })
+    if (idea) { setText(''); release() }
   }
   // The limit as an upgrade notice reads it (a plan that takes the photos); on the largest plan, just the limit.
   const limitReached = wanted => {
@@ -228,6 +253,7 @@ export function IdeaComposer({ brandContext, brandId, disabled, busy, hasIdeas, 
   return (
     <div className={className}>
       <div
+        data-guide="composer"
         className={cn(
           'relative rounded-2xl border bg-bk-surface shadow-bk-card transition-[box-shadow,border-color] focus-within:shadow-bk-pop',
           dragging ? 'border-bk-fg shadow-bk-card' : 'border-bk-field',
@@ -297,12 +323,24 @@ export function IdeaComposer({ brandContext, brandId, disabled, busy, hasIdeas, 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {text.length > MAX - 100 && <span className="mr-1 text-[12px] tabular-nums text-bk-muted">{MAX - text.length} left</span>}
-            <button type="button" onClick={suggest} disabled={blocked} className={appButton('outline', 'md', 'flex-1 sm:flex-none')}>
+            <button
+              type="button"
+              onClick={save}
+              disabled={blocked}
+              title={typed ? `Adds your idea to the list below, to make into a ${w.noun} later. Uses no credits.` : `Adds an idea from your brand profile to the list below, to make into a ${w.noun} later. Uses no credits.`}
+              className={appButton('outline', 'md', 'flex-1 sm:flex-none')}
+            >
               {busy === 'suggest' && <Loader2 className="size-3.5 animate-spin" />}
-              {busy === 'suggest' ? 'Thinking…' : hasIdeas ? 'Generate another idea' : 'Suggest an idea'}
+              {busy === 'suggest' ? (typed ? 'Saving…' : 'Thinking…') : typed ? 'Save for later' : 'Suggest an idea'}
             </button>
-            <button type="button" onClick={create} disabled={blocked} className={appButton('primary', 'md', 'flex-1 sm:flex-none')}>
-              {busy === 'create' ? <><Loader2 className="size-3.5 animate-spin" />Writing your idea…</> : <>Create idea<ArrowRight className="size-3.5" /></>}
+            <button
+              type="button"
+              onClick={create}
+              disabled={blocked}
+              title={typed ? `Makes the ${w.noun} from your idea now` : `Batkle picks an idea from your brand profile and makes the ${w.noun} now`}
+              className={appButton('primary', 'md', 'flex-1 sm:flex-none')}
+            >
+              {busy === 'create' ? <><Loader2 className="size-3.5 animate-spin" />Planning your {w.noun}…</> : <>Create {w.noun}<ArrowRight className="size-3.5" /></>}
             </button>
           </div>
         </div>
@@ -312,13 +350,17 @@ export function IdeaComposer({ brandContext, brandId, disabled, busy, hasIdeas, 
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <span className="text-[12.5px] text-bk-muted">Try:</span>
-        {STARTERS.map(s => (
+        {starters.slots.map(s => (
           <button
             key={s}
             type="button"
             disabled={disabled}
-            onClick={() => { setText(s); input.current?.focus() }}
-            className="h-7 rounded-full border border-bk-line bg-bk-surface/60 px-3 text-[12.5px] font-medium transition-colors hover:border-bk-field hover:bg-bk-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg disabled:opacity-50"
+            onClick={() => { setText(s); starters.use(s); input.current?.focus() }}
+            className={cn(
+              'h-7 max-w-full truncate rounded-full border border-bk-line bg-bk-surface/60 px-3 text-[12.5px] font-medium transition-colors hover:border-bk-field hover:bg-bk-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg disabled:opacity-50',
+              // Only a suggestion that replaced a clicked one appears with a pop; the first row just shows.
+              starters.swapped && 'motion-safe:animate-bk-pop',
+            )}
           >
             {s}
           </button>

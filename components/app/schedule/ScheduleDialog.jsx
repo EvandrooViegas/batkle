@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { CalendarClock, Check, Info, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { CAPTION_MAX, HASHTAG_MAX, PLATFORMS, formatWhen, hashtagCount, scheduleProblem, suggestedTime, toInputs, toScheduledAt } from '@/lib/client/schedule'
+import { CAPTION_MAX, HASHTAG_MAX, PLATFORMS, entryKind, formatWhen, hashtagCount, isStoryEntry, scheduleProblem, suggestedTime, toInputs, toScheduledAt } from '@/lib/client/schedule'
 import { cn } from '@/lib/utils'
 import { appField } from '../field'
 import { fieldLabel } from '../onboarding/styles'
@@ -63,6 +63,8 @@ export function ScheduleDialog({ open, onOpenChange, entry, canvas, onSave, onUn
   if (!entry) return null
 
   const scheduled = entry.status === 'scheduled'
+  // A story goes out as its frames alone: Instagram and Facebook stories have no caption.
+  const story = isStoryEntry(entry, canvas)
   const blocked = upgrade || gate
   const scheduledAt = toScheduledAt(date, time)
   const tags = hashtagCount(caption)
@@ -75,11 +77,11 @@ export function ScheduleDialog({ open, onOpenChange, entry, canvas, onSave, onUn
 
   const save = async e => {
     e.preventDefault()
-    const problem = scheduleProblem({ platforms, scheduledAt, caption })
+    const problem = scheduleProblem({ platforms, scheduledAt, caption: story ? '' : caption })
     if (problem) return setError(problem)
     setSaving('save')
     try {
-      await onSave({ platforms, scheduledAt, timeZone, caption, status: 'scheduled' })
+      await onSave({ platforms, scheduledAt, timeZone, ...(story ? {} : { caption }), status: 'scheduled' })
       toast.success(`Scheduled for ${formatWhen(scheduledAt)}`)
       onOpenChange(false)
     } catch (err) {
@@ -109,14 +111,14 @@ export function ScheduleDialog({ open, onOpenChange, entry, canvas, onSave, onUn
         className={cn(appLayer, 'max-h-[92vh] w-[calc(100vw-24px)] max-w-[820px] gap-0 overflow-y-auto p-0 md:grid md:grid-cols-[280px_minmax(0,1fr)] md:overflow-hidden')}
       >
         <div className="hidden flex-col items-center justify-center gap-3 bg-bk-alt p-6 md:flex">
-          {canvas ? <PostThumb canvas={canvas} className="w-full rounded-xl shadow-bk-pop" /> : <div className="aspect-[1080/1350] w-full rounded-xl bg-bk-chip" />}
-          <p className="text-[12.5px] font-semibold text-bk-muted">{entry.format === 'carousel' ? `Carousel · ${entry.slides} slides` : 'Single post'}</p>
+          {canvas ? <PostThumb canvas={canvas} className="w-full rounded-xl shadow-bk-pop" /> : <div className={cn('w-full rounded-xl bg-bk-chip', story ? 'aspect-[1080/1920]' : 'aspect-[1080/1350]')} />}
+          <p className="text-[12.5px] font-semibold text-bk-muted">{entryKind(entry, canvas)}</p>
         </div>
 
         <form noValidate onSubmit={save} className="flex flex-col p-5 sm:p-6 md:max-h-[92vh] md:overflow-y-auto">
           <Eyebrow>{scheduled ? 'Edit schedule' : 'Approved · Schedule it'}</Eyebrow>
           <DialogTitle className="mt-2 pr-8 font-bk-display text-[20px] font-bold leading-snug tracking-[-0.025em]">{entry.topic || 'Your post'}</DialogTitle>
-          <DialogDescription className="sr-only">Choose where and when this post goes out, and its caption.</DialogDescription>
+          <DialogDescription className="sr-only">{story ? 'Choose where and when this story goes out.' : 'Choose where and when this post goes out, and its caption.'}</DialogDescription>
 
           <fieldset className="mt-5">
             <legend className={fieldLabel}>Where</legend>
@@ -174,7 +176,7 @@ export function ScheduleDialog({ open, onOpenChange, entry, canvas, onSave, onUn
             {timeZone && <p className="mt-2 text-[12.5px] text-bk-muted">Times are in your time zone ({timeZone.replace(/_/g, ' ')}).</p>}
           </fieldset>
 
-          <div className="mt-5">
+          {!story && <div className="mt-5">
             <div className="flex items-baseline justify-between gap-3">
               <label htmlFor="schedule-caption" className={fieldLabel}>Caption</label>
               <span className={cn('text-[12px] tabular-nums', caption.length > CAPTION_MAX || (platforms.includes('instagram') && tags > HASHTAG_MAX) ? 'font-bold text-[#C2412F] dark:text-[#F0826F]' : 'text-bk-muted')}>
@@ -188,12 +190,12 @@ export function ScheduleDialog({ open, onOpenChange, entry, canvas, onSave, onUn
               onChange={e => { setCaption(e.target.value); setError('') }}
               className={appField('mt-2 h-auto resize-y py-2.5 text-[14px] leading-relaxed')}
             />
-          </div>
+          </div>}
 
           <p className="mt-4 flex gap-2.5 rounded-xl bg-bk-alt/60 px-3.5 py-3 text-[12.5px] leading-relaxed text-bk-fg/80">
             <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-bk-muted" />
             <span>
-              Batkle doesn’t post for you. At the time you pick, it reminds you with the slides and caption ready to post.{' '}
+              Batkle doesn’t post for you. At the time you pick, it reminds you with {story ? 'the frames' : 'the slides and caption'} ready to post.{' '}
               <Link href="/app/settings#notifications" className="font-semibold underline decoration-bk-field underline-offset-4 hover:decoration-bk-fg">Reminder settings</Link>
             </span>
           </p>

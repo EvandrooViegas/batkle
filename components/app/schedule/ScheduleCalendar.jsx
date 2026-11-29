@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Plus, Send } from 'lucide-react'
-import { WEEK_STARTS_ON, calendarMonth, calendarTime, dayKey, moveToDay, slotOnDay } from '@/lib/client/schedule'
+import { WEEK_STARTS_ON, calendarMonth, calendarTime, dayKey, entryKind, moveToDay, slotOnDay } from '@/lib/client/schedule'
 import { cn } from '@/lib/utils'
 import { Popup } from '../popup'
 import { appButton, panelClass } from '../ui'
@@ -92,7 +92,7 @@ function ReadyPost({ entry, canvas, onSchedule, drag }) {
       <div className="w-9 shrink-0">{canvas ? <PostThumb canvas={canvas} /> : <ThumbSkeleton className="bg-bk-chip" />}</div>
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-[13.5px] font-bold leading-snug">{topic}</p>
-        <p className="text-[12px] text-bk-muted">{entry.format === 'carousel' ? `Carousel · ${entry.slides} slides` : 'Single post'}</p>
+        <p className="text-[12px] text-bk-muted">{entryKind(entry, canvas)}</p>
       </div>
       {canEdit && (
         <button type="button" onClick={onSchedule} aria-label={`Schedule: ${topic}`} className={appButton('primary', 'xs')}>

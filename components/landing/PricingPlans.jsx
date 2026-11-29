@@ -17,7 +17,7 @@ function IntervalSwitch({ interval, onChange }) {
   return (
     <fieldset className="shrink-0">
       <legend className="sr-only">Billing period</legend>
-      <div className="inline-flex rounded-full border border-bk-field bg-bk-surface p-1">
+      <div className="inline-flex rounded-xl border border-bk-field bg-bk-surface p-1">
         {INTERVAL_OPTIONS.map((option) => (
           <label key={option.id} className="cursor-pointer">
             <input
@@ -28,7 +28,7 @@ function IntervalSwitch({ interval, onChange }) {
               onChange={() => onChange(option.id)}
               className="peer sr-only"
             />
-            <span className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14px] font-bold text-bk-fg/80 transition-colors hover:text-bk-fg peer-checked:bg-bk-fg peer-checked:text-bk-bg peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-bk-fg min-[380px]:gap-2 min-[380px]:px-4 min-[380px]:text-[15px]">
+            <span className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[14px] font-bold text-bk-fg/80 transition-colors hover:text-bk-fg peer-checked:bg-bk-fg peer-checked:text-bk-bg peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-bk-fg min-[380px]:gap-2 min-[380px]:px-4 min-[380px]:text-[15px]">
               {option.label}
               {option.id === 'year' && saving && (
                 <span className="rounded-full bg-bk-butter px-1.5 py-0.5 text-[11px] font-bold text-bk-ink min-[380px]:px-2 min-[380px]:text-[12px]">{saving}</span>
@@ -48,8 +48,9 @@ function PlanCard({ plan, interval, startHref, i }) {
     <div
       {...reveal(i + 2)}
       className={cn(
+        // Hairline boxes: plans are compared side by side, line by line, like the table below.
         'relative flex flex-col rounded-2xl border bg-bk-surface p-6 lg:p-8',
-        plan.popular ? 'border-bk-fg shadow-bk-pop' : 'border-bk-line shadow-bk-card',
+        plan.popular ? 'border-bk-fg shadow-bk-pop' : 'border-bk-line',
         liftClass,
       )}
     >
@@ -57,7 +58,7 @@ function PlanCard({ plan, interval, startHref, i }) {
         <h3 className="font-bk-display text-[19px] font-bold tracking-[-0.02em]">{plan.name}</h3>
         {plan.popular && (
           <span className="rounded-full bg-bk-butter px-3 py-1 text-[12px] font-bold text-bk-ink md:absolute md:right-5 md:top-0 md:-translate-y-1/2 lg:static lg:translate-y-0">
-            Most popular
+            Recommended
           </span>
         )}
       </div>
@@ -126,7 +127,7 @@ function ComparisonTable({ interval }) {
         role="region"
         aria-labelledby="bk-compare-plans"
         tabIndex={0}
-        className="relative mt-6 overflow-x-auto rounded-2xl border border-bk-line bg-bk-surface shadow-bk-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg"
+        className="relative mt-6 overflow-x-auto rounded-2xl border border-bk-line bg-bk-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg"
       >
         <table className="w-full min-w-[540px] border-separate border-spacing-0 text-left text-[14px] sm:text-[15px]">
           <thead>
@@ -156,7 +157,7 @@ function ComparisonTable({ interval }) {
                 </th>
                 {row.values.map((value, i) => (
                   <td key={PLAN_IDS[i]} className="border-t border-bk-line px-3 py-3.5 text-center tabular-nums sm:px-4">
-                    {row.comingSoon && typeof value === 'string' ? <span className="whitespace-nowrap text-[13px] font-semibold text-bk-muted">{value}</span> : <Cell value={value} />}
+                    <Cell value={value} />
                   </td>
                 ))}
               </tr>

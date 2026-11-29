@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { loadGenerationBrandContext, EXTRACTED_CONTEXT_RULES } from '@/lib/services/generationBrandContext'
 import { postLanguage, languageIssues } from '@/lib/services/contentLanguage'
 import { inventedFigures } from '@/lib/services/copyFacts'
-import { chooseAngle, ideaHistory, topicSimilarity, ideaOutline, outlineIssue, recurringSubjects, mentionsSubject, lengthOf, HOOK_SHAPES, hookChoiceBlock, hookRepeats, hookSubjectIssue, callsOutReader, aiTells, type CarouselLength } from '@/lib/services/contentAngles'
+import { chooseAngle, ideaHistory, topicSimilarity, ideaOutline, outlineIssue, recurringSubjects, recurringThemes, themeWords, mentionsSubject, lengthOf, HOOK_SHAPES, hookChoiceBlock, hookRepeats, hookSubjectIssue, callsOutReader, aiTells, type CarouselLength } from '@/lib/services/contentAngles'
 import { readIdeaRequest, ideaRequestBlock, formatRule, finalFormat, readSlideCount, slideCountRule, fitOutline, readLanguageChoice, IDEA_REQUEST_RULE, type FormatChoice } from '@/lib/services/ideaRequest'
 import { postImageIds, prepareIdeaImages, postImagesBlock } from '@/lib/services/postImages'
 import { feedbackBlock } from '@/lib/services/postFeedback'
@@ -75,6 +75,8 @@ For every idea, return the following fields:
 "hookShape": The id of the way the hook opens (scene, belief, mistake, question, result, story, contrast or callout).
 
 "hookSubject": In 3-8 words, what someone who reads only the hook understands the post is about (for example "a free roof inspection in Porto"). It must be in the hook's own words; if it is not, rewrite the hook.
+
+"theme": What the post is about, in 1-4 English words naming its subject, whatever the output language (for example "BIM coordination", "façade rehabilitation", "AI automation", "content idea rotation"). Name the subject itself, not the angle, the format or the brand; the same subject always gets the same words.
 
 "coreMessage": The ONE main idea the audience should understand after seeing the post. 1-3 sentences. Do not write the full post here.
 
@@ -149,6 +151,7 @@ const IDEA_JSON_SHAPE = `Return exactly this JSON structure:
       "hook": "The strongest option: says what the post is about and gives a reason to read on",
       "hookShape": "scene",
       "hookSubject": "What the hook alone tells the reader the post is about",
+      "theme": "The subject in 1-4 English words",
       "coreMessage": "The main idea the audience should understand",
       "outline": ["Cover: the hook", "One point on the same topic", "The next point", "Closing: the takeaway that answers the hook, and the next step"],
       "targetAudience": "Specific audience for this post",
@@ -156,6 +159,18 @@ const IDEA_JSON_SHAPE = `Return exactly this JSON structure:
     }
   ]
 }`
+
+// An idea made as a story in the composer (`surface: 'story'`): seen by people who already follow the brand, so it is
+// planned as a word to them rather than a post that has to stop strangers, and it has no caption.
+const STORY_IDEA_RULES = `THIS IDEA IS FOR A STORY, NOT A FEED POST (required; Instagram and Facebook Stories, 9:16). Where these rules differ from the rules above, these win:
+- Who sees it: mostly people who already follow the brand. They know who it is, so the idea never introduces the business or sells it to strangers. Plan something the brand shares with its regulars: what is happening now (a job under way, a visit, a finished detail), a tip from the work, a question they answer by replying, a moment behind the scenes, a reminder of a service they may need now.
+- "hook": the words on the first frame, 3-10 words, said the way the brand talks to people who already follow it: casual and direct, with no pitch, no sales claim and no headline built to stop a stranger scrolling ("Why do X fail without Y?"). The test "clear on its own to someone scrolling past" does not apply; it still says something concrete. Casual is not a change of register: address people as the brand's posts do (in European Portuguese the formal imperative, "Veja", never "Olha").
+- "hookShape": "story" (something from the brand's work, told plainly), "scene" (a moment happening now) or "question" (one they answer by replying). Never "mistake", "belief", "result", "contrast" or "callout": those are ways to stop strangers in the feed.
+- "format": "single" is one frame; "carousel" is a story of several frames, and the "outline" plans one frame per line.
+- "objective": what a follower does after it (replies, sends a message, asks for a visit), not reach.
+- A story has no caption: everything it says is on its frames.`
+// Ways in that are built to stop strangers scrolling the feed: a story opens otherwise.
+const STRANGER_HOOKS = ['mistake', 'belief', 'result', 'contrast', 'callout']
 
 export async function handleGenerateContentIdeas(body: any, db: any) {
   try {
@@ -195,6 +210,7 @@ export async function handleGenerateContentIdeas(body: any, db: any) {
     // A typed idea sets the subject. Without one, the angle is chosen in code:
     // least-used pillar on the least-covered service, project, differentiator or topic.
     const { request, format } = readIdeaRequest(body)
+    const story = body?.surface === 'story'
     // A slide count only applies to carousels; with Single post it is ignored.
     const slideCount = format === 'single' ? null : readSlideCount(body.slides)
     // Attached photos (at most four) shape the idea like a typed idea does; several photos need a carousel.
@@ -209,8 +225,12 @@ export async function handleGenerateContentIdeas(body: any, db: any) {
     const lengthLine = slideCount ? `${slideCountRule(slideCount)}\n` : ''
     // Subjects the recent ideas keep returning to (e.g. one technology): this idea leaves them out, unless the
     // person's own words ask for them.
-    const avoid = angle ? angle.avoid || [] : recurringSubjects(brandContext, history).filter(subject => !mentionsSubject(request, subject))
-    const avoidBlock = avoid.length ? `\nAVOID REPEATING (required): the brand's recent ideas already centred on ${avoid.map(s => `"${s}"`).join(', ')}. Do not mention or build this idea on ${avoid.length > 1 ? 'them' : 'it'}; use other details from the brand information.\n` : ''
+    let avoid = angle ? angle.avoid || [] : recurringSubjects(brandContext, history).filter(subject => !mentionsSubject(request, subject))
+    // Themes the recent ideas keep returning to that this suggestion must leave alone (a typed idea sets its own).
+    const themes = angle ? recurringThemes(brandContext, history).filter(theme => avoid.includes(theme.label)) : []
+    const backOn = (idea: any) => themes.filter(theme => themeWords(String(idea?.theme || ''), brandContext).includes(theme.word))
+    const recentThemes = [...new Set(themes.flatMap(theme => theme.themes))].slice(0, 5)
+    const avoidBlock = avoid.length ? `\nAVOID REPEATING (required): the brand's recent ideas already centred on ${avoid.map(s => `"${s}"`).join(', ')}${recentThemes.length ? ` (their themes: ${recentThemes.join('; ')})` : ''}. Do not mention or build this idea on ${avoid.length > 1 ? 'them' : 'it'}, nor on the same subject under another name or through one of its methods, tools or parts (for BIM: 3D modelling, clash detection, digital twins). Use other details from the brand information, and give this idea a theme of its own.\n` : ''
     // Terms the profile repeats everywhere (BIM) stay out of what an idea on another part of the brand is about.
     const aside = angle?.aside || []
     const asideBlock = aside.length ? `\nSTAY ON THE ANGLE (required): this idea is not about ${aside.map(s => `"${s}"`).join(', ')}. ${aside.length > 1 ? 'They' : 'It'} may come up as a detail inside a slide, never in the topic or the hook.\n` : ''
@@ -229,6 +249,7 @@ ${slideCount ? lengthLine : length && formatChoice !== 'single' ? `- Length if i
       + avoidBlock
       + asideBlock
       + (images.length ? `\n${postImagesBlock(images)}\n` : '')
+      + (story ? `\n${STORY_IDEA_RULES}\n` : '')
       + `\n${language.rules}`
     const systemPrompt = SYSTEM_PROMPT + '\n\n' + EXTRACTED_CONTEXT_RULES + (request ? '\n\n' + IDEA_REQUEST_RULE : '') + '\n\n' + language.rules
 
@@ -312,15 +333,24 @@ ${slideCount ? lengthLine : length && formatChoice !== 'single' ? `- Length if i
       if(duplicate)problems.push(`the topic repeats an existing idea ("${String(duplicate.topic).slice(0,120)}"); choose a different subject within the angle`)
       const repeated=avoid.filter(subject=>mentionsSubject([idea.topic,idea.hook,idea.coreMessage,...outline].join(' \n '),subject))
       if(repeated.length)problems.push(`it mentions ${repeated.join(', ')}, which the brand's recent ideas already centred on; build it on other details from the brand information`)
+      // The theme is named in English whatever the post's language, so a theme the recent ideas keep returning to is
+      // caught in any language. An idea without one is not asked again for it: it just counts for nothing there.
+      const again=backOn(idea)
+      if(again.length)problems.push(`its theme ("${String(idea.theme).slice(0,60)}") is ${again.map(t=>`"${t.label}"`).join(', ')} again, which the brand's recent ideas already explored (${again.flatMap(t=>t.themes).slice(0,4).join('; ')}); choose a different subject within the angle`)
       const offAngle=aside.filter(subject=>mentionsSubject([idea.topic,idea.hook].join(' \n '),subject))
       // How it opens is the model's choice; only an opening that repeats a recent post's is sent back.
       problems.push(...hookRepeats(String(idea.hook||''),history),...hookSubjectIssue(String(idea.hook||''),String(idea.hookSubject||'')))
+      if(story&&STRANGER_HOOKS.includes(idea.hookShape))problems.push(`it opens as "${idea.hookShape}", a way to stop strangers in the feed; a story speaks to people who already follow the brand, so open it as "story", "scene" or a "question" they answer by replying`)
       const tells=aiTells([idea.topic,idea.hook,idea.coreMessage])
       if(tells.length)problems.push(`it sounds machine-written (${tells.join(', ')}); say it plainly, the way someone who does the work would`)
       if(offAngle.length)problems.push(`its topic or hook is about ${offAngle.join(', ')}, but the angle is "${angle!.facet.label}"; keep the topic and hook on the angle and leave ${offAngle.join(', ')} to a detail at most`)
       if(!problems.length||attempt===1){ if(problems.length)console.warn('[content-ideas] accepted after retry with:',problems.join('; ')); break }
       feedback=problems.join('; ')
     }
+    // An idea that stayed on a recurring theme after its retry is about it: the copywriter is not told to leave out
+    // the post's own subject.
+    const kept=backOn(idea)
+    if(kept.length)avoid=avoid.filter(label=>!kept.some(theme=>theme.label===label))
     const ideaId='idea-'+randomUUID()
     // Each photo belongs to one post: reserve it for this idea, refusing a photo another idea took meanwhile.
     if(images.length){
@@ -335,7 +365,7 @@ ${slideCount ? lengthLine : length && formatChoice !== 'single' ? `- Length if i
     // `avoid` travels with the brief, so the copywriter leaves the same subjects out of the post, and `aside` keeps
     // the post's headlines off the terms the idea is not about. The composer's
     // slide count and language travel with it too, so rebuilds keep them.
-    return corsify(NextResponse.json({ideas:[{...brief,id:ideaId,format:ideaFormat,hookShape:HOOK_SHAPES.some(shape=>shape.id===brief.hookShape)?brief.hookShape:callsOutReader(String(brief.hook||''))?'callout':undefined,...(outline.length?{outline}:{}),...(slideCount&&ideaFormat==='carousel'?{slideCount}:{}),...(languageChoice?{languageChoice}:{}),...(angle?{angle:{pillar:angle.pillar,facet:angle.facet.label,kind:angle.facet.kind}}:{}),...(avoid.length?{avoid}:{}),...(aside.length?{aside}:{}),...(request?{userRequest:request}:{}),...(images.length?{images:images.map(({ref,...image})=>image)}:{})}]}))
+    return corsify(NextResponse.json({ideas:[{...brief,id:ideaId,format:ideaFormat,...(String(brief.theme||'').trim()?{theme:String(brief.theme).replace(/\s+/g,' ').trim().slice(0,60)}:{}),hookShape:HOOK_SHAPES.some(shape=>shape.id===brief.hookShape)?brief.hookShape:callsOutReader(String(brief.hook||''))?'callout':undefined,...(outline.length?{outline}:{}),...(slideCount&&ideaFormat==='carousel'?{slideCount}:{}),...(languageChoice?{languageChoice}:{}),...(angle?{angle:{pillar:angle.pillar,facet:angle.facet.label,kind:angle.facet.kind}}:{}),...(avoid.length?{avoid}:{}),...(aside.length?{aside}:{}),...(request?{userRequest:request}:{}),...(images.length?{images:images.map(({ref,...image})=>image)}:{})}]}))
   } catch (error: any) {
     console.error('Content ideas generation error:', error)
     return corsify(

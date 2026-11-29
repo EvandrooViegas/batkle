@@ -6,8 +6,12 @@
 export const PILLARS = ['Educational', 'Expertise', 'Services', 'Projects / Cases', 'Company', 'Behind the scenes', 'Industry insights', 'Problems and solutions', 'Trust / Credibility', 'Brand positioning'] as const
 type FacetKind = 'service' | 'project' | 'differentiator' | 'topic' | 'company'
 export interface Facet { kind: FacetKind; label: string; detail: string }
-/** `text` is everything the idea talks about (topic, hook, core message, outline), used to spot recurring subjects. */
-export interface PastIdea { topic?: string; text?: string; pillar?: string; format?: string; slides?: number; angle?: { pillar?: string; facet?: string }; hookShape?: string; hook?: string }
+/**
+ * `text` is everything the idea talks about (topic, hook, core message, outline), used to spot recurring subjects.
+ * `theme` is what the idea is about in a few English words, as the idea writer named it, used to spot a theme the
+ * brand's ideas keep returning to, whatever the brand and its language.
+ */
+export interface PastIdea { topic?: string; text?: string; theme?: string; pillar?: string; format?: string; slides?: number; angle?: { pillar?: string; facet?: string }; hookShape?: string; hook?: string }
 export interface CarouselLength { label: 'short' | 'medium' | 'long'; min: number; max: number; use: string }
 /**
  * `avoid`: subjects the recent ideas already lean on, which this idea must not bring up again.
@@ -134,6 +138,39 @@ export function recurringSubjects(brand: any, history: PastIdea[], window = 6): 
   return brandSubjects(brand).filter(subject => recent.filter(t => mentionsSubject(t, subject)).length >= needed)
 }
 
+// Words in a theme that name no subject of their own: what any brand's posts are made of, and the shapes a post
+// takes (a mistake, the steps, an update).
+const THEME_FILLER = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'about', 'your', 'our', 'their', 'how', 'why', 'what', 'new', 'best', 'role', 'importance', 'benefit', 'tip', 'guide', 'case', 'study', 'post', 'idea', 'instagram', 'facebook', 'social', 'media', 'brand', 'business', 'company', 'service', 'client', 'customer', 'team', 'work', 'process', 'project', 'mistake', 'error', 'sign', 'step', 'way', 'reason', 'myth', 'checklist', 'example', 'story', 'update', 'progress'])
+
+/** A theme's words, comparable across ideas: accents and a plural "s" dropped, filler and the brand's own name left out. */
+export function themeWords(theme: string, brand: any = {}): string[] {
+  const own = new Set(fold(String(brand?.name || '')).match(/[a-z0-9]+/g) || [])
+  const words = (String(theme || '').match(/[\p{L}\p{N}]+/gu) || []).filter(w => w.length >= 3 || /^[A-Z]{2}$/.test(w))
+  return [...new Set(words.map(w => fold(w)).map(w => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w)).filter(w => !THEME_FILLER.has(w) && !own.has(w)))]
+}
+
+/**
+ * Themes the brand's recent ideas keep returning to, whatever they are (a technology, a service, a feature, one
+ * project): a word in the themes of a third of the last few ideas, and at least two. Each comes back as it was written
+ * (`label`) with the themes it came from, so the next idea can be told what to leave alone.
+ */
+export function recurringThemes(brand: any, history: PastIdea[], window = 6): { word: string; label: string; themes: string[] }[] {
+  const recent = history.slice(0, window)
+  if (recent.filter(i => i.theme).length < 2) return []
+  const needed = Math.max(2, Math.ceil(recent.length / 3))
+  const found = new Map<string, { label: string; themes: string[] }>()
+  for (const idea of recent) {
+    const theme = text(idea.theme)
+    for (const word of themeWords(theme, brand)) {
+      const label = (theme.match(/[\p{L}\p{N}]+/gu) || []).find(w => themeWords(w, brand)[0] === word) || word
+      const entry = found.get(word) || { label, themes: [] }
+      entry.themes.push(theme)
+      found.set(word, entry)
+    }
+  }
+  return [...found].filter(([, e]) => e.themes.length >= needed).map(([word, e]) => ({ word, label: e.label, themes: [...new Set(e.themes)] }))
+}
+
 /** Topic overlap between two ideas written in the same language (0..1). */
 export function topicSimilarity(a: string, b: string) {
   const x = significant(a), y = significant(b)
@@ -151,21 +188,32 @@ export function chooseAngle(brand: any, history: PastIdea[], random = Math.rando
     const ties = items.filter(item => score(item) === best)
     return ties[Math.floor(random() * ties.length) % ties.length]
   }
+  // A part of the brand is about a subject when its name says so (the BIM service, a BIM differentiator). Its
+  // description mentioning it is not enough: a profile that uses BIM everywhere describes most services with it.
+  const isAbout = (facet: Facet, subject: string) => mentionsSubject(facet.label, subject)
+  // Themes the recent ideas keep returning to (whatever they are), and a part of the brand named after one.
+  const themes = recurringThemes(brand, history)
+  const onTheme = (facet: Facet, theme: { word: string }) => themeWords(facet.label, brand).includes(theme.word)
+  // Parts of the brand about a subject or theme the recent ideas keep returning to wait until it stops recurring: the
+  // pillar and the part are chosen among the others while there are any.
+  const recurring = recurringSubjects(brand, history)
+  const leansOn = (facet: Facet) => recurring.some(subject => isAbout(facet, subject)) || themes.some(theme => onTheme(facet, theme))
+  const optionsFor = (p: string) => { const all = facets.filter(f => PILLAR_FACETS[p].includes(f.kind)); const fresh = all.filter(f => !leansOn(f)); return fresh.length ? fresh : all }
+  const open = (p: string) => optionsFor(p).some(f => !leansOn(f))
   const pillars = PILLARS.filter(p => facets.some(f => PILLAR_FACETS[p].includes(f.kind)))
   const pillarOf = (idea: PastIdea) => idea.angle?.pillar || idea.pillar || ''
   // The least-used pillar recently; never the same pillar twice in a row when another is available.
-  const pillar = pick(pillars.filter(p => pillars.length < 2 || p !== pillarOf(history[0] || {})), p => recent.filter(i => pillarOf(i) === p).length)
-  // Parts of the brand built on a subject the recent ideas keep returning to wait their turn.
-  const recurring = recurringSubjects(brand, history)
-  const about = (facet: Facet) => `${facet.label} ${facet.detail}`
-  const leansOn = (facet: Facet) => recurring.some(subject => mentionsSubject(about(facet), subject))
-  const usage = (facet: Facet) => history.filter(i => i.angle?.facet ? i.angle.facet === facet.label : mentions(String(i.topic || ''), facet)).length + (leansOn(facet) ? 3 : 0)
-  const facet = pick(facets.filter(f => PILLAR_FACETS[pillar].includes(f.kind)), usage)
-  // When every option leans on it, the chosen part of the brand may still name its own subject.
-  const avoid = recurring.filter(subject => !mentionsSubject(about(facet), subject))
+  const candidates = pillars.some(open) ? pillars.filter(open) : pillars
+  const pillar = pick(candidates.filter(p => candidates.length < 2 || p !== pillarOf(history[0] || {})), p => recent.filter(i => pillarOf(i) === p).length)
+  const usage = (facet: Facet) => history.filter(i => i.angle?.facet ? i.angle.facet === facet.label : mentions(String(i.topic || ''), facet)).length
+  const facet = pick(optionsFor(pillar), usage)
+  // Only when every part of the brand is about it may the chosen one still name a recurring subject or theme. A theme
+  // the subjects already name (BIM) is listed once.
+  const subjects = recurring.filter(subject => !isAbout(facet, subject))
+  const avoid = [...subjects, ...themes.filter(theme => !onTheme(facet, theme) && !subjects.some(s => fold(s) === theme.word)).map(theme => theme.label)]
   // A term the profile repeats across many parts (BIM) belongs to the parts about it. Elsewhere it may come up as a
   // detail, never as what the idea is about, or ideas on construction, research or a project all become BIM ideas.
-  const aside = brandSubjects(brand).filter(subject => ACRONYM.test(subject) && !avoid.includes(subject) && !mentionsSubject(about(facet), subject))
+  const aside = brandSubjects(brand).filter(subject => ACRONYM.test(subject) && !avoid.includes(subject) && !isAbout(facet, subject))
   const formats = recent.slice(0, 6).map(i => i.format)
   const format = formats.filter(f => f === 'carousel').length > formats.filter(f => f === 'single').length + 1 ? 'single' : 'carousel'
   return { pillar, facet, format, length: chooseCarouselLength(pillar, history), ...(avoid.length ? { avoid } : {}), ...(aside.length ? { aside } : {}) }
@@ -179,12 +227,12 @@ export function ideaHistory(...sources: any[][]): PastIdea[] {
     const said = item && typeof item === 'object' ? [item.topic, item.hook, item.coreMessage, ...list(item.outline)].map(text).filter(Boolean).join(' \n ') : text(item)
     // Ideas from before hook shapes were chosen count as a call-out when their hook opens by addressing the reader.
     const shape = item && typeof item === 'object' ? text(item.hookShape) || (callsOutReader(text(item.hook), text(item.targetAudience)) ? 'callout' : '') : ''
-    const idea: PastIdea = typeof item === 'string' ? { topic: item, text: item } : item && typeof item === 'object' ? { topic: text(item.topic), text: said, pillar: text(item.pillar), format: text(item.format), ...(slides ? { slides } : {}), angle: item.angle && typeof item.angle === 'object' ? { pillar: text(item.angle.pillar), facet: text(item.angle.facet) } : undefined, ...(shape ? { hookShape: shape } : {}), ...(text(item.hook) ? { hook: text(item.hook) } : {}) } : {}
+    const idea: PastIdea = typeof item === 'string' ? { topic: item, text: item } : item && typeof item === 'object' ? { topic: text(item.topic), text: said, ...(text(item.theme) ? { theme: text(item.theme) } : {}), pillar: text(item.pillar), format: text(item.format), ...(slides ? { slides } : {}), angle: item.angle && typeof item.angle === 'object' ? { pillar: text(item.angle.pillar), facet: text(item.angle.facet) } : undefined, ...(shape ? { hookShape: shape } : {}), ...(text(item.hook) ? { hook: text(item.hook) } : {}) } : {}
     const key = fold(idea.topic || '')
     if (!key) continue
     const known = byKey.get(key)
     // The same idea from a fuller source (the saved flow, after the client's topic list) adds what it says.
-    if (known) { if ((idea.text || '').length > (known.text || '').length) known.text = idea.text; continue }
+    if (known) { if ((idea.text || '').length > (known.text || '').length) known.text = idea.text; if (!known.theme && idea.theme) known.theme = idea.theme; continue }
     byKey.set(key, idea); out.push(idea)
   }
   return out.slice(0, 40)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Lightbulb, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -76,6 +76,8 @@ export default function CreationPage({ flowId, brandContext: suppliedBrand }) {
   const featured = ideas.find(i => i.id === creation.featuredId)
   const visible = filter === 'approved' ? ideas.filter(i => schedule.byIdea.has(i.id)) : filterIdeas(ideas, filter, statusOf)
   const previewIdea = preview && ideas.find(i => i.id === preview.id)
+  // What people typed for their ideas: a "Try:" suggestion already used for one is not offered again.
+  const usedRequests = useMemo(() => ideas.map(i => i.userRequest).filter(Boolean), [ideas])
 
   // Where each built post stands on its way out: approved, scheduled, due or posted (see lib/client/schedule.js).
   const approvalOf = idea => {
@@ -162,9 +164,9 @@ export default function CreationPage({ flowId, brandContext: suppliedBrand }) {
           brandId={`brand_${flowId}`}
           disabled={locked}
           busy={busy}
-          hasIdeas={ideas.length > 0}
+          usedRequests={usedRequests}
           onCreate={idea => creation.createIdea({ ...idea, andBuild: true })}
-          onSuggest={idea => creation.createIdea(idea)}
+          onSave={idea => creation.createIdea(idea)}
         /> : (
           <Notice>
             <span>You can view the posts and stories of {brandName}. Ask {owner} for the Editor role to make or change them.</span>

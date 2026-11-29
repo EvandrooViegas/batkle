@@ -5,7 +5,7 @@ const { stripTypeScriptTypes } = require('node:module')
 
 const load = file => stripTypeScriptTypes(fs.readFileSync(file, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, ''))
 const strategy = new Function(load('lib/services/contentLanguage.ts') + load('lib/services/contentAngles.ts') + load('lib/services/ideaRequest.ts') + load('lib/services/postImages.ts') + load('lib/services/copyFacts.ts') + load('lib/services/postFeedback.ts')
-  + ';return {postLanguage,HOOK_SHAPES,hookChoiceBlock,hookRepeats,hookSubjectIssue,cutMachinePhrases,feedbackBlock,loadPostFeedback,withoutDislikedDesigns,hookIssues,callsOutReader,aiTells,resultClaims,unbackedPromises,readSlideCount,slideCountRule,fitOutline,readLanguageChoice,lengthOf,contentLanguage,languageIssues,copyTexts,withModernSpelling,chooseAngle,ideaHistory,topicSimilarity,readIdeaRequest,ideaRequestBlock,formatRule,finalFormat,IDEA_REQUEST_RULE,postImageIds,prepareIdeaImages,postImagesBlock,inventedFigures,ideaOutline,outlineIssue,chooseCarouselLength,CAROUSEL_LENGTHS,recurringSubjects,mentionsSubject,brandSubjects}')()
+  + ';return {postLanguage,HOOK_SHAPES,hookChoiceBlock,hookRepeats,hookSubjectIssue,cutMachinePhrases,feedbackBlock,loadPostFeedback,withoutDislikedDesigns,hookIssues,callsOutReader,aiTells,resultClaims,unbackedPromises,readSlideCount,slideCountRule,fitOutline,readLanguageChoice,lengthOf,contentLanguage,languageIssues,copyTexts,withModernSpelling,chooseAngle,ideaHistory,topicSimilarity,readIdeaRequest,ideaRequestBlock,formatRule,finalFormat,IDEA_REQUEST_RULE,postImageIds,prepareIdeaImages,postImagesBlock,inventedFigures,ideaOutline,outlineIssue,chooseCarouselLength,CAROUSEL_LENGTHS,recurringSubjects,recurringThemes,themeWords,mentionsSubject,brandSubjects}')()
 const { EXTRACTED_CONTEXT_RULES } = new Function(load('lib/services/generationBrandContext.ts') + ';return {EXTRACTED_CONTEXT_RULES}')()
 
 // A construction company whose profile leans on one technology (BIM), like PRUMO SOALHEIRO.
@@ -37,19 +37,92 @@ test('a subject most recent ideas mention becomes recurring; the next angle stee
   const history = strategy.ideaHistory(bimIdeas)
   assert.deepEqual(strategy.recurringSubjects(brand, history), ['BIM'])
   assert.deepEqual(strategy.recurringSubjects(brand, strategy.ideaHistory(bimIdeas.slice(0, 1))), [], 'one idea is not a pattern')
-  for (let i = 0; i < 20; i++) {
-    const angle = strategy.chooseAngle(brand, history)
-    const about = `${angle.facet.label} ${angle.facet.detail}`
-    if (strategy.mentionsSubject(about, 'BIM')) assert.ok(!angle.avoid?.includes('BIM'), 'a BIM part of the brand may still be named when chosen')
-    else assert.deepEqual(angle.avoid, ['BIM'])
-  }
-  const picks = Array.from({ length: 40 }, () => strategy.chooseAngle(brand, history)).filter(a => strategy.mentionsSubject(`${a.facet.label} ${a.facet.detail}`, 'BIM'))
-  assert.ok(picks.length < 8, `BIM-based angles should wait their turn (${picks.length} of 40)`)
+  // Parts of the brand named after BIM wait while it recurs; every other angle leaves it out, even the company's own,
+  // whose description mentions BIM.
+  const angles = Array.from({ length: 40 }, () => strategy.chooseAngle(brand, history))
+  assert.deepEqual(angles.filter(a => strategy.mentionsSubject(a.facet.label, 'BIM')).map(a => a.facet.label), [], 'BIM-based angles wait their turn')
+  for (const angle of angles) assert.deepEqual(angle.avoid, ['BIM'], angle.facet.label)
+  assert.ok(angles.some(a => a.facet.kind === 'company'), 'the company itself is still an angle')
+  // Only a brand with nothing but BIM to talk about may still name it.
+  const onlyBim = { name: 'BIM Studio', services: ['BIM Services — modelling', 'BIM Training — courses'], differentiators: ['BIM coordination for every project'] }
+  const forced = strategy.chooseAngle(onlyBim, strategy.ideaHistory(bimIdeas))
+  assert.ok(strategy.mentionsSubject(forced.facet.label, 'BIM') && !forced.avoid?.includes('BIM'))
+})
+
+test('a service whose description mentions BIM is not about BIM: its ideas keep BIM aside, or out while it recurs', () => {
+  const projeto = { ...brand, services: ['Projeto — Projetos de arquitetura e engenharia coordenados em BIM, com modelos BIM partilhados'], differentiators: [], contentTopics: [], projects: [], about: '' }
+  const fresh = strategy.chooseAngle(projeto, [])
+  assert.equal(fresh.facet.label, 'Projeto')
+  assert.deepEqual(fresh.aside, ['BIM'], 'a detail at most, never what the idea is about')
+  const recurring = strategy.chooseAngle(projeto, strategy.ideaHistory(bimIdeas))
+  assert.deepEqual(recurring.avoid, ['BIM'], 'left out while recent ideas keep returning to it')
 })
 
 test('idea history keeps what each idea said, even when the client only sends its topic', () => {
   const merged = strategy.ideaHistory([{ topic: bimIdeas[1].topic, pillar: 'Projects / Cases' }], bimIdeas)
   assert.match(merged.find(i => i.topic === bimIdeas[1].topic).text, /modelação BIM/)
+  // The theme comes from whichever source has it.
+  const themed = strategy.ideaHistory([{ topic: 'Como o BIM coordena a obra' }], [{ topic: 'Como o BIM coordena a obra', theme: 'BIM coordination' }])
+  assert.equal(themed[0].theme, 'BIM coordination')
+})
+
+// ─── Themes: any subject the ideas keep returning to, for any brand ────────────
+
+// Batkle's real run: three of its recent ideas were about rotating content ideas.
+const batkle = { name: 'Batkle', services: ['AI Post Generation — posts from your website', 'Content Idea Rotation — a new idea for every post', 'Design Library — designs from your references'], differentiators: ['Captions in European Portuguese'], contentTopics: ['Why the same post every week loses followers'] }
+const batkleIdeas = [
+  { topic: 'How rotating content ideas keep your feed fresh', theme: 'content idea rotation' },
+  { topic: 'Captions in European Portuguese', theme: 'European Portuguese captions' },
+  { topic: 'How Batkle’s idea rotation prevents repeated posts', theme: 'idea rotation' },
+  { topic: 'From website to post in five steps', theme: 'website-to-post workflow' },
+]
+
+test('a theme’s words compare across ideas: accents, plurals, filler and the brand’s own name drop out', () => {
+  assert.deepEqual(strategy.themeWords('Façade rehabilitations', brand), ['facade', 'rehabilitation'])
+  assert.deepEqual(strategy.themeWords('How Batkle posts ideas: common mistakes', batkle), ['common'])
+  assert.deepEqual(strategy.themeWords('AI automation for SEO', {}), ['ai', 'automation', 'seo'])
+  assert.deepEqual(strategy.themeWords('Business process', {}), [], 'words every brand uses name no subject')
+})
+
+test('a theme in a third of the recent ideas is recurring, whatever it is, and the next angle leaves it alone', () => {
+  const history = strategy.ideaHistory(batkleIdeas)
+  assert.deepEqual(strategy.recurringThemes(batkle, history).map(t => [t.word, t.label, t.themes.length]), [['rotation', 'rotation', 2]])
+  assert.deepEqual(strategy.recurringThemes(batkle, history.slice(1, 2)), [], 'one idea is not a pattern')
+  const angles = Array.from({ length: 30 }, () => strategy.chooseAngle(batkle, history))
+  assert.ok(angles.every(a => a.facet.label !== 'Content Idea Rotation'), 'the part of the brand named after it waits')
+  assert.ok(angles.every(a => a.avoid?.includes('rotation')), 'and every other idea is told to leave it alone')
+  // Older ideas without a theme still count by their subjects (BIM), named once.
+  const both = strategy.ideaHistory([...bimIdeas.map((i, n) => ({ ...i, theme: n < 2 ? 'BIM coordination' : '' }))])
+  const angle = strategy.chooseAngle(brand, both, () => 0)
+  assert.equal(angle.avoid.filter(s => s.toLowerCase() === 'bim').length, 1)
+})
+
+test('a suggestion whose theme repeats a recurring one is retried; one still on it is not told to avoid its own subject', async () => {
+  const saved = batkleIdeas
+  const repeat = { ideas: [{ topic: 'Rotating ideas for agencies', theme: 'idea rotation for agencies', hook: 'Clients see the same post', hookSubject: 'same post', coreMessage: 'Rotation keeps feeds fresh.', format: 'single' }] }
+  const fresh = { ideas: [{ topic: 'Designs from your own references', theme: 'design library', hook: 'Your references, as designs', hookSubject: 'references as designs', coreMessage: 'The library learns your look.', format: 'single' }] }
+  const angleFor = facet => ({ pillar: 'Services', facet, format: 'single', avoid: ['rotation'] })
+  const library = { kind: 'service', label: 'Design Library', detail: 'designs from your references' }
+  const handler = (outputs) => {
+    const requests = [], completion = async (_c, request) => { requests.push(request); return { choices: [{ message: { content: JSON.stringify(outputs.shift()) }, finish_reason: 'stop' }] } }
+    const db = { collection: () => ({ findOne: async () => ({ brandContext: batkle, creationState: { ideas: saved } }) }) }
+    const deps = { ...strategy, chooseAngle: () => angleFor(library) }
+    const run = new Function('Groq', 'process', 'loadGenerationBrandContext', 'EXTRACTED_CONTEXT_RULES', 'compactBrand', 'budgetedModels', 'budgetedCompletion', 'NextResponse', 'corsify', 'randomUUID', 'cleanCopy', 'retrySeconds', 'availableGroqCompletion', ...Object.keys(deps), load('lib/handlers/contentIdeasHandler.ts') + ';return handleGenerateContentIdeas')(
+      class {}, { env: { GROQ_API_KEY: 'test' } }, async () => ({ ...batkle, id: 'batkle' }), EXTRACTED_CONTEXT_RULES, x => x, async () => ({ data: [] }), completion,
+      { json: (body, options) => ({ body, status: options?.status || 200 }) }, r => r, () => 'unique', r => r, () => 60, completion, ...Object.values(deps))
+    return { requests, run: body => run(body, db) }
+  }
+  const retried = handler([repeat, fresh])
+  const result = await retried.run({ brandContext: { id: 'batkle' } })
+  assert.equal(retried.requests.length, 2)
+  assert.match(retried.requests[0].messages[1].content, /AVOID REPEATING[\s\S]*"rotation" \(their themes: content idea rotation; idea rotation\)/)
+  assert.match(retried.requests[1].messages[1].content, /its theme \("idea rotation for agencies"\) is "rotation" again/)
+  assert.equal(result.body.ideas[0].theme, 'design library')
+  assert.deepEqual(result.body.ideas[0].avoid, ['rotation'], 'the copywriter leaves it out too')
+  // Still on the theme after the retry: kept, but the post may talk about its own subject.
+  const stuck = handler([repeat, { ideas: [{ ...repeat.ideas[0], topic: 'Rotation for agencies, explained' }] }])
+  const kept = await stuck.run({ brandContext: { id: 'batkle' } })
+  assert.equal(kept.body.ideas[0].avoid, undefined)
 })
 
 function ideasHandler(outputs, saved, overrides = {}) {
@@ -82,8 +155,8 @@ test('a subject in a third of the recent ideas is already recurring, one mention
 test('an angle on a part of the brand that is not about BIM keeps BIM out of the idea’s subject', () => {
   for (let i = 0; i < 30; i++) {
     const angle = strategy.chooseAngle(brand, [], Math.random)
-    const about = `${angle.facet.label} ${angle.facet.detail}`
-    if (strategy.mentionsSubject(about, 'BIM')) assert.ok(!angle.aside?.includes('BIM'), `"${angle.facet.label}" is about BIM, so it may be named`)
+    // What a part of the brand is about is its name; the company's description mentioning BIM does not make it a BIM angle.
+    if (strategy.mentionsSubject(angle.facet.label, 'BIM')) assert.ok(!angle.aside?.includes('BIM'), `"${angle.facet.label}" is about BIM, so it may be named`)
     else assert.ok(angle.aside.includes('BIM'), `"${angle.facet.label}" is not about BIM`)
     assert.ok(!(angle.aside || []).some(s => !/^[A-Z][A-Z0-9]{1,5}$/.test(s)), 'project names are not kept aside')
   }

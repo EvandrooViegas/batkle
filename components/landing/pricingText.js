@@ -92,6 +92,11 @@ export function creditFaqAnswer() {
     'The developer API has its own credits, billed separately.'
 }
 
+/** The hero's line under the headline: what someone gets without paying. */
+export function heroOffer() {
+  return `Free to start, no card needed. About ${plural(approxPosts(PLANS.free.credits), 'post')} a month.`
+}
+
 /** The line under the pricing title. */
 export function pricingIntro() {
   const trialPlans = PAID_PLAN_IDS.map(id => PLANS[id]).filter(plan => plan.trialDays > 0)

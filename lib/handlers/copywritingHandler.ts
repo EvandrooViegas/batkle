@@ -217,9 +217,37 @@ const CLOSING_CTA: [RegExp, string][] = [
   [/^es/, 'Guarda este post'], [/^fr/, 'Enregistrez ce post'], [/^de/, 'Speichere diesen Beitrag'],
   [/^it/, 'Salva questo post'],
 ]
-export function closingCta(languageCode: string): string {
-  return CLOSING_CTA.find(([code]) => code.test(languageCode))?.[1] || ''
+// A story is not saved, shared or commented on like a post: its last frame asks for a reply.
+const STORY_CLOSING_CTA: [RegExp, string][] = [
+  [/^en/, 'Send us a message'], [/^pt-BR/, 'Mande uma mensagem'], [/^pt/, 'Envie-nos uma mensagem'],
+  [/^es/, 'Envíanos un mensaje'], [/^fr/, 'Envoyez-nous un message'], [/^de/, 'Schreib uns'],
+  [/^it/, 'Scrivici'],
+]
+export function closingCta(languageCode: string, story = false): string {
+  return (story ? STORY_CLOSING_CTA : CLOSING_CTA).find(([code]) => code.test(languageCode))?.[1] || ''
 }
+
+/** A story (9:16, Instagram and Facebook Stories) rather than a feed post: the idea was made as one in the composer. */
+export const isStory = (idea: any) => idea?.surface === 'story'
+// A story frame is on screen for a few seconds: its headline is shorter than a post's, and the line under it is one
+// short sentence.
+export const STORY_HEADLINE_WORDS = 10
+export const STORY_TEXT_WORDS = 14
+// Saving, sharing and commenting are what a feed post asks for; a story can only be replied to. Sharing something
+// with the brand ("Partilhe connosco uma foto") is a reply, so it stays.
+const POST_ONLY_CTA = /(?<!\p{L})(save|share|comment|guard[ae]|salv[ae]|partilh[ae]|compartilh[ae]|coment[ae]|compart[ae]|enregistre[zr]?|partage[zr]?|commente[zr]?|speicher[en]?|teile[n]?|kommentier[en]?|condividi|commenta)(?!\p{L})(?!\s+(?:it\s+|them\s+)?(?:with us|connosco|conosco|con nosotros|avec nous|mit uns|con noi)(?!\p{L}))/iu
+/** A story's call to action that asks for what only a post can get (save, share, comment). */
+export const postOnlyCta = (cta: any) => typeof cta === 'string' && POST_ONLY_CTA.test(cta)
+
+const STORY_RULES = `THIS IS A STORY, NOT A FEED POST (Instagram and Facebook Stories, 9:16). Where these rules differ from the rules above, these win:
+* Who watches: mostly people who already follow the brand. They know who it is, so the story never introduces the business, explains what it does or sells to a stranger. Talk to them the way the brand talks to its regulars: warm, direct, in the first person ("we"), like a quick update or a word in passing. No pitch, no sales claims, and no headline built to stop a stranger scrolling ("Why do X fail without Y?").
+* Warm is not a change of register: address people exactly as the brand's posts do (in European Portuguese the formal imperative, "Veja", "Envie-nos", never "Olha" or "Envia").
+* "format" is "single" for one frame or "carousel" for several, exactly as in the brief; never "story".
+* Each frame is on screen for a few seconds: its headline at most ${STORY_HEADLINE_WORDS} words, the text under it one short sentence (at most ${STORY_TEXT_WORDS} words) or nothing. Leave the subheadline empty.
+* The first frame's headline opens the story in the brief's hookShape, said casually: something happening, a tip from the work, a question for them. It does not have to tell a stranger what the business offers.
+* The call to action is what a follower does with a story: reply or send a message ("Reply with a photo of the wall", "Send us a message", "Tell us which one", in the output language). Never save, share or comment: a story has none of them.
+* Several frames ("format": "carousel"): the "slides" are the frames, one per outline entry. The last frame may end on the reply prompt instead of a summary.
+* A story has no caption and no hashtags: return "caption": "" and "hashtags": [].`
 
 // "Stop wasting money – talk to us": the call to action has its own place on the closing slide, so a contact phrase
 // tacked onto the end of its headline after a dash or comma is a repeat. Only common contact phrases are recognised.
@@ -254,19 +282,23 @@ const wordCount = (text: any) => String(text || '').trim().split(/\s+/u).filter(
 function styleIssues(parsed: any, language: ContentLanguage, idea?: any, facts = ''): string[] {
   const issues: string[] = []
   const ctaIssue = (cta: any, where: string) => { const n = wordCount(cta); if (n > COPY_LIMITS.cta) issues.push(`${where} call to action has ${n} words; use 1–3`) }
+  // A story's frames are read in a few seconds, so its opening line is shorter than a post's.
+  const headlineMax = isStory(idea) ? STORY_HEADLINE_WORDS : COPY_LIMITS.headline
   if (parsed.format === 'carousel') {
     const cover = parsed.slides[0]
     const coverWords = wordCount(cover.headline)
     const teaserWords = wordCount(cover.body)
-    if (coverWords > COPY_LIMITS.headline) issues.push(`Carousel cover has ${coverWords} words; maximum is ${COPY_LIMITS.headline}`)
+    if (coverWords > headlineMax) issues.push(`${isStory(idea) ? 'The first frame' : 'Carousel cover'} has ${coverWords} words; maximum is ${headlineMax}`)
     if (teaserWords > COPY_LIMITS.coverBody) issues.push(`Carousel cover body has ${teaserWords} words; use at most ${COPY_LIMITS.coverBody}, or leave it empty`)
     ctaIssue(parsed.slides[parsed.slides.length - 1].cta, "The closing slide's")
     const outline = briefOutline(idea)
     if (outline.length >= 3 && parsed.slides.length !== outline.length) issues.push(`The carousel has ${parsed.slides.length} slides but the brief's outline has ${outline.length} entries; write exactly one slide per outline entry`)
   } else {
     const headlineWords = wordCount(parsed.headline)
-    if (headlineWords > COPY_LIMITS.headline) issues.push(`The headline has ${headlineWords} words; maximum is ${COPY_LIMITS.headline}`)
+    if (headlineWords > headlineMax) issues.push(`The headline has ${headlineWords} words; maximum is ${headlineMax}`)
     if (wordCount(parsed.subheadline) > COPY_LIMITS.label) issues.push('The subheadline is the small label above the headline: 1–3 words, never a sentence')
+    const textWords = wordCount(parsed.supportingText)
+    if (isStory(idea) && textWords > STORY_TEXT_WORDS) issues.push(`The text under the story's headline has ${textWords} words; a story frame is read in seconds, so use one short sentence of at most ${STORY_TEXT_WORDS} words, or nothing`)
     ctaIssue(parsed.cta, 'The')
   }
   const mixed = languageIssues(copyTexts(parsed), language)
@@ -336,6 +368,7 @@ export async function writeCopy(brandContext: any, idea: any, design?: PlanningD
   const avoid = avoidedSubjects(idea)
   const aside = asideSubjects(idea).filter(subject => !avoid.includes(subject))
   const rated = feedbackBlock(ratings, 'copy')
+  const story = isStory(idea)
   // Shortened to fit the AI plan once it refused the full request: the brief without indentation, no ratings, and the
   // brand profile cut to `fit.brand` characters. The figure check (factSource) still reads the whole profile.
   let fit: { brand: number } | null = null
@@ -344,6 +377,7 @@ export async function writeCopy(brandContext: any, idea: any, design?: PlanningD
     + (avoid.length ? `\n\nAVOID REPEATING: the brand's recent posts already centred on ${avoid.map(s => `"${s}"`).join(', ')}. Do not mention ${avoid.length > 1 ? 'them' : 'it'} anywhere in this post (slides, caption or hashtags); use other concrete details from the brand profile.` : '')
     + (aside.length ? `\n\nSTAY ON THE SUBJECT: this post is not about ${aside.map(s => `"${s}"`).join(', ')}. ${aside.length > 1 ? 'They' : 'It'} may come up as a detail in the text, never in a headline.` : '')
     + (rated && !fit ? `\n\n${rated}` : '')
+    + (story ? `\n\n${STORY_RULES}` : '')
     + `\n\nOUTPUT LANGUAGE: ${language.label}. Every reader-facing field (headline, body, cta, caption, hashtags) in it; the design study above is internal and in English, never copy its words.`
   let parsed: any
   let draft: any
@@ -390,7 +424,11 @@ export async function writeCopy(brandContext: any, idea: any, design?: PlanningD
       parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim())
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected a copywriting object')
       parsed = withoutMachinePhrases(parsed)
+      // Told it is writing a story, a model may answer "format": "story": the brief's format is meant, never a retry.
+      if (story && parsed.format === 'story' && ['single', 'carousel'].includes(idea.format)) parsed.format = idea.format
       if (!['single', 'carousel'].includes(parsed.format) || (idea.format && parsed.format !== idea.format)) throw new Error('Incorrect post format')
+      // A story is only its frames: no caption or hashtags, whatever the model returned.
+      if (story) { parsed.caption = ''; parsed.hashtags = [] }
       if (typeof parsed.caption !== 'string') throw new Error('Missing caption')
       if (parsed.format === 'single' && (typeof parsed.headline !== 'string' || !parsed.headline.trim())) throw new Error('Missing headline')
       if (parsed.format === 'carousel') {
@@ -399,9 +437,11 @@ export async function writeCopy(brandContext: any, idea: any, design?: PlanningD
         parsed.slides[0].cta = ''
       }
       // Nothing on an Instagram graphic is clickable: web-button wording is removed, never retried.
-      for (const item of parsed.format === 'carousel' ? parsed.slides : [parsed]) if (item && isButtonCta(item.cta)) item.cta = ''
-      const closing = parsed.format === 'carousel' ? parsed.slides[parsed.slides.length - 1] : null
-      if (closing && !String(closing.cta || '').trim()) closing.cta = closingCta(language.code)
+      // A story can't be saved, shared or commented on either, so it loses such a step too.
+      for (const item of parsed.format === 'carousel' ? parsed.slides : [parsed]) if (item && (isButtonCta(item.cta) || (story && postOnlyCta(item.cta)))) item.cta = ''
+      // The closing slide, and a story's last or only frame, end on a next step: for a story, a reply prompt.
+      const closing = parsed.format === 'carousel' ? parsed.slides[parsed.slides.length - 1] : story ? parsed : null
+      if (closing && !String(closing.cta || '').trim()) closing.cta = closingCta(language.code, story)
       if (closing?.cta && typeof closing.headline === 'string') closing.headline = withoutTrailingCta(closing.headline)
       design?.validate(parsed)
       // Result figures must come from the profile or the person's own request. A draft that invents them

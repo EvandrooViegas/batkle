@@ -7,7 +7,7 @@ import UpgradeNotice from '../billing/UpgradeNotice'
 import { ScheduleLine, approvalAction } from '../schedule/ScheduleStatus'
 import { StageBar } from './StageBar'
 import { PostThumb, ThumbSkeleton, editorHref } from './PostThumb'
-import { wordsFor } from './surface'
+import { formatLabel, surfaceOf, wordsFor } from './surface'
 import { PostRating } from './PostRating'
 import { useBrandAccess } from '../AppShell'
 
@@ -20,6 +20,7 @@ import { useBrandAccess } from '../AppShell'
  */
 export function IdeaRow({ idea, number, status, approval, onApproval, selecting, selected, onToggle, onPreview, onBuild, onRetry, rating = null, onRate, limit = null, order = 0 }) {
   const w = wordsFor(idea)
+  const story = surfaceOf(idea) === 'story'
   const { phase, canvas, steps, error, slides } = status
   const building = phase === 'building'
   const { canEdit } = useBrandAccess()
@@ -71,7 +72,7 @@ export function IdeaRow({ idea, number, status, approval, onApproval, selecting,
             )}
             {canvas && (
               <p className="mt-1.5 text-[11px] text-bk-muted">
-                {slides > 1 ? `Slide 1 of ${slides}` : w.single}
+                {slides > 1 ? `${w.Unit} 1 of ${slides}` : w.single}
               </p>
             )}
           </div>
@@ -79,7 +80,7 @@ export function IdeaRow({ idea, number, status, approval, onApproval, selecting,
 
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 text-[12px] font-semibold text-bk-muted">
-            {idea.format === 'carousel' ? 'Carousel' : 'Single'}
+            {formatLabel(idea)}
             {idea.userRequest && <span className="rounded-full bg-bk-chip px-2 py-0.5 text-[11px] font-bold text-bk-fg/80">Your idea</span>}
             {(idea.imageChoice === 'on' || idea.imageChoice === 'off') && (
               <span className="rounded-full bg-bk-chip px-2 py-0.5 text-[11px] font-bold text-bk-fg/80">{idea.imageChoice === 'on' ? 'With images' : 'No images'}</span>
@@ -92,7 +93,9 @@ export function IdeaRow({ idea, number, status, approval, onApproval, selecting,
             )}
           </p>
           <h3 className="mt-1 font-bk-display text-[15px] font-bold leading-snug tracking-[-0.015em]">{idea.topic}</h3>
-          {idea.hook && <p className="mt-1 line-clamp-2 text-[13px] italic leading-relaxed text-bk-muted">“{idea.hook}”</p>}
+          {/* A post's opening line. A story is only its frames (the thumbnail shows them), so nothing under its topic
+              reads like a caption. */}
+          {idea.hook && !story && <p className="mt-1 line-clamp-2 text-[13px] italic leading-relaxed text-bk-muted">“{idea.hook}”</p>}
           <StageBar steps={steps} className="mt-3" />
           {phase === 'ready' && !unapproved && <ScheduleLine state={approval.state} entry={approval.entry} className="mt-2" />}
           {phase === 'failed' && (limit

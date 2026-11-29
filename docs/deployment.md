@@ -59,7 +59,7 @@ What has to be done before Batkle goes live on Vercel with real accounts and rea
 
 ## 7. Text reminders (Twilio): later
 
-Not needed for launch. Text reminders show as "Coming soon" on the pricing page and in the app, the onboarding doesn't ask for a phone number, and no texts are sent; email reminders work as usual. To launch them, do the steps below, then take `'textReminders'` out of `COMING_SOON` in `lib/billing/plans.ts` (Pro shows 30 texts a month again, Business 100, the trial 5).
+Not needed for launch. Text reminders don't appear on the pricing page or in the app, the onboarding doesn't ask for a phone number, and no texts are sent; email reminders work as usual. To launch them, do the steps below, then take `'textReminders'` out of `COMING_SOON` in `lib/billing/plans.ts` (Pro shows 30 texts a month again, Business 100, the trial 5).
 
 - [ ] Upgrade from the trial account: trial accounts only text numbers you verified, and prefix every message.
 - [ ] Register before texting US numbers: A2P 10DLC, or a verified toll-free number. Carriers block unregistered traffic. It asks for the business, sample messages, how people opt in and the privacy policy link, and takes days to weeks. Under Messaging → Geo permissions, allow only the countries you serve.

@@ -94,15 +94,10 @@ code {
   --bk-muted: 91 87 102;
   --bk-line: 230 227 218;
   --bk-field: 207 203 189;
-  --bk-shadow-card: 0 1px 2px rgb(20 19 26 / 0.04), 0 22px 44px -28px rgb(20 19 26 / 0.22);
-  --bk-shadow-pop: 0 1px 2px rgb(20 19 26 / 0.05), 0 30px 60px -30px rgb(20 19 26 / 0.3);
-}
-
-/* Raised surfaces in the app (cards, the sidebar's page and cards, the Brand profile's sections): in light mode a faint
-   inner edge and a slight inner shade at the bottom, so they read as clearly as dark mode's inner highlight does.
-   The landing page keeps the softer card shadow above. */
-.bk-app {
+  /* Raised surfaces (cards, panels, the sidebar's page): in light mode a faint inner edge and a slight inner shade at the
+     bottom, so they read as clearly as dark mode's inner highlight does. The landing page and the app share it. */
   --bk-shadow-card: inset 0 0 0 1px rgb(20 19 26 / 0.045), inset 0 -2px 0 rgb(20 19 26 / 0.04), 0 1px 2px rgb(20 19 26 / 0.07), 0 22px 44px -28px rgb(20 19 26 / 0.22);
+  --bk-shadow-pop: 0 1px 2px rgb(20 19 26 / 0.05), 0 30px 60px -30px rgb(20 19 26 / 0.3);
 }
 
 .dark .bk-root, .dark .bk-toaster {
@@ -129,8 +124,8 @@ code {
 body:has(.bk-root) { background-color: #fff; }
 .dark body:has(.bk-root) { background-color: #14131a; }
 
-/* The app canvas is a warmer cream with slightly stronger hairlines (light theme only). */
-html:not(.dark) .bk-app {
+/* The canvas is a warmer cream with slightly stronger hairlines (light theme only), on the landing page and in the app. */
+html:not(.dark) .bk-root {
   --bk-alt: 244 241 234;
   --bk-line: 226 222 210;
 }

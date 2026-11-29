@@ -10,7 +10,7 @@ import VisitTracker from '@/components/analytics/VisitTracker'
 
 export const metadata = {
   title: 'Batkle',
-  description: 'Paste your website. Get on-brand Instagram posts written and designed in your language, colours, fonts and logo.',
+  description: 'Paste your website. Get Instagram and TikTok posts written and designed in your language, colours, fonts and logo.',
   icons: { icon: '/logo/batkle-icon-color.png' },
 }
 

@@ -9,14 +9,10 @@ const { pricingRows, PLAN_IDS, COMING_SOON, MAX_PHOTOS_PER_POST, cheapestPlanFor
 const byPlan = row => Object.fromEntries(PLAN_IDS.map((id, i) => [id, row.values[i]]))
 const rowNamed = label => pricingRows().find(row => row.label === label)
 
-test('a feature that is not built yet never shows a tick: its plans say "Coming soon"', () => {
-  const soon = pricingRows().filter(row => row.comingSoon)
-  assert.deepEqual(soon.map(row => row.label), ['Text reminders'])
-  for (const row of soon) {
-    assert.ok(!row.values.includes(true), row.label)
-    assert.ok(row.values.every(value => value === false || value === 'Coming soon'), row.label)
-  }
-  assert.deepEqual(byPlan(rowNamed('Text reminders')), { free: false, pro: 'Coming soon', business: 'Coming soon' })
+test('a feature that has not launched has no row in the plan table', () => {
+  assert.ok(COMING_SOON.includes('textReminders'))
+  assert.equal(rowNamed('Text reminders'), undefined)
+  assert.ok(pricingRows().every(row => !row.values.includes('Coming soon')))
 })
 
 test('designs are made on Pro and Business; Free browses the ones members publish', () => {
@@ -31,9 +27,7 @@ test('taking text reminders out of COMING_SOON shows each plan’s texts a month
   const at = COMING_SOON.indexOf('textReminders')
   COMING_SOON.splice(at, 1)
   try {
-    const texts = rowNamed('Text reminders')
-    assert.equal(texts.comingSoon, undefined)
-    assert.deepEqual(byPlan(texts), { free: false, pro: '30 a month', business: '100 a month' })
+    assert.deepEqual(byPlan(rowNamed('Text reminders')), { free: false, pro: '30 a month', business: '100 a month' })
   } finally {
     COMING_SOON.splice(at, 0, 'textReminders')
   }

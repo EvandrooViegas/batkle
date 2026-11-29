@@ -13,7 +13,7 @@ import { fieldHint, fieldLabel } from '../onboarding/styles'
 import { Notice, appButton, panelClass } from '../ui'
 
 const errorText = 'mt-2 text-[13px] font-semibold text-[#C2412F] dark:text-[#F0826F]'
-// While text reminders are "Coming soon" (COMING_SOON in plans.ts) their row says so, with no switch or number.
+// While text reminders aren't launched (COMING_SOON in plans.ts) their row isn't shown.
 const TEXTS_SOON = isComingSoon('textReminders')
 
 async function call(url, { method = 'GET', body } = {}) {
@@ -390,49 +390,49 @@ export default function NotificationSettings() {
           )}
         />
 
-        <Row
-          icon={MessageSquareText}
-          id="reminder-sms"
-          title="Text reminders"
-          description={TEXTS_SOON
-            ? 'Coming soon: a short text with a link to the post.'
-            : !texts.configured
+        {!TEXTS_SOON && (
+          <Row
+            icon={MessageSquareText}
+            id="reminder-sms"
+            title="Text reminders"
+            description={!texts.configured
               ? 'Text reminders aren’t available right now.'
               : `A short text with a link to the post.${textsLine ? ` ${textsLine}` : ''}`}
-          control={textsLive && (
-            <Switch
-              id="reminder-sms-switch"
-              checked={texts.included && settings.sms}
-              disabled={!texts.included || saving === 'sms' || (!settings.sms && !phoneOk)}
-              busy={saving === 'sms'}
-              labelledBy="reminder-sms-title"
-              describedBy="reminder-sms-description"
-              onChange={value => save('sms', { sms: value }, value ? 'Text reminders are on.' : 'Text reminders are off.')}
-            />
-          )}
-        >
-          {textsLive && texts.included && (
-            <>
-              {phone?.optedOut && (
-                <Notice tone="warning" className="mb-3">
-                  You replied STOP to a Batkle text, so texts are off. To get them again, reply START to that text, then turn text reminders back on.
-                </Notice>
-              )}
-              {!phoneOk && !settings.sms && <p className="mb-3 text-[13px] text-bk-muted">Add and verify your mobile number to turn on text reminders.</p>}
-              <PhoneSetup
-                phone={phone}
-                consentText={info.consentText}
-                onUpgrade={setUpgrade}
-                onRemoved={next => { setInfo(next); setStatus('Text reminders are off.') }}
-                onVerified={next => {
-                  setInfo(next)
-                  // Verifying a number here, with the box ticked, is asking for the texts.
-                  if (!next.settings.sms) save('sms', { sms: true }, 'Your number is verified and text reminders are on.')
-                }}
+            control={textsLive && (
+              <Switch
+                id="reminder-sms-switch"
+                checked={texts.included && settings.sms}
+                disabled={!texts.included || saving === 'sms' || (!settings.sms && !phoneOk)}
+                busy={saving === 'sms'}
+                labelledBy="reminder-sms-title"
+                describedBy="reminder-sms-description"
+                onChange={value => save('sms', { sms: value }, value ? 'Text reminders are on.' : 'Text reminders are off.')}
               />
-            </>
-          )}
-        </Row>
+            )}
+          >
+            {textsLive && texts.included && (
+              <>
+                {phone?.optedOut && (
+                  <Notice tone="warning" className="mb-3">
+                    You replied STOP to a Batkle text, so texts are off. To get them again, reply START to that text, then turn text reminders back on.
+                  </Notice>
+                )}
+                {!phoneOk && !settings.sms && <p className="mb-3 text-[13px] text-bk-muted">Add and verify your mobile number to turn on text reminders.</p>}
+                <PhoneSetup
+                  phone={phone}
+                  consentText={info.consentText}
+                  onUpgrade={setUpgrade}
+                  onRemoved={next => { setInfo(next); setStatus('Text reminders are off.') }}
+                  onVerified={next => {
+                    setInfo(next)
+                    // Verifying a number here, with the box ticked, is asking for the texts.
+                    if (!next.settings.sms) save('sms', { sms: true }, 'Your number is verified and text reminders are on.')
+                  }}
+                />
+              </>
+            )}
+          </Row>
+        )}
 
         {/* The divider sits on this wrapper: on a fieldset the browser draws the legend across its top border. */}
         <div className="px-4 py-4 sm:px-5">

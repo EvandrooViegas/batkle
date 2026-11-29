@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { useClerk, useUser } from '@clerk/nextjs'
-import { Bell, CalendarDays, Check, ChevronsUpDown, Code2, CreditCard, Gauge, Image as ImageIcon, LayoutGrid, LayoutTemplate, LogOut, Megaphone, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Tag, Trash2, UserRound, Users, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronsUpDown, Code2, CreditCard, Gauge, Image as ImageIcon, LayoutGrid, LayoutTemplate, ListChecks, LogOut, Megaphone, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Tag, Trash2, UserRound, Users, X } from 'lucide-react'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -25,6 +25,7 @@ import { UpgradeButton } from './billing/UpgradeNotice'
 import PlanBadge, { PlanMark, planLabel } from './billing/PlanBadge'
 import { BillingBrandContext, useBilling } from './billing/useBilling'
 import { NotificationBell, NotificationPopover, NotificationSheet, useActivity } from './notifications/NotificationCenter'
+import { GuideCard, GuideProvider, useGuide } from './guide/GettingStarted'
 
 const OWNER_ACCESS = { role: 'owner', owner: '', canEdit: true, canManage: true }
 const ShellContext = createContext({ setCount: () => {}, access: OWNER_ACCESS })
@@ -281,6 +282,7 @@ function SearchPalette({ open, onOpenChange, flows, brand, activeSlug, credits, 
   const item = 'gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-bk-fg data-[selected=true]:bg-bk-alt data-[selected=true]:text-bk-fg [&_svg]:text-bk-muted'
   const group = 'px-1.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-bk-muted'
   const others = flows.filter(f => f.id !== brand.id)
+  const guide = useGuide()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent hideClose className="top-[18%] max-w-[560px] translate-y-0 gap-0 overflow-hidden p-0 data-[state=closed]:slide-out-to-top-[16%] data-[state=open]:slide-in-from-top-[16%]">
@@ -300,6 +302,7 @@ function SearchPalette({ open, onOpenChange, flows, brand, activeSlug, credits, 
             ))}
             <CommandGroup heading="Account" className={group}>
               <CommandItem value="Notifications activity" onSelect={() => run(onNotifications)} className={item}><Bell /> Notifications</CommandItem>
+              {guide?.enabled && <CommandItem value="Getting started guide help learn steps tour" onSelect={() => run(() => guide.openGuide({ later: true }))} className={item}><ListChecks /> Getting started guide</CommandItem>}
               <CommandItem value="Account settings profile email password" onSelect={() => run(account.openSettings)} className={item}><Settings /> Account settings</CommandItem>
               <CommandItem value="Plan and billing credits subscription upgrade" onSelect={() => run(() => router.push('/app/settings'))} className={item}><CreditCard /> Plan &amp; billing</CommandItem>
               <CommandItem value="Teams invitations shared brands people" onSelect={() => run(() => router.push('/app/teams'))} className={item}><Users /> Teams &amp; invitations</CommandItem>
@@ -337,6 +340,7 @@ function AccountMenu({ account, credits, size = 34 }) {
   useEffect(() => setMounted(true), [])
   const dark = mounted && resolvedTheme === 'dark'
   const plan = credits.summary ? `${planLabel(credits.summary)} plan` : ''
+  const guide = useGuide()
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger aria-label={`Account menu${plan ? ` · ${plan}` : ''}`} title={account.name} className="relative shrink-0 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bk-fg">
@@ -354,6 +358,7 @@ function AccountMenu({ account, credits, size = 34 }) {
         <div className="px-1 pb-1.5 pt-0.5"><CreditsMeter summary={credits.summary} loading={credits.loading} /></div>
         <DropdownMenuSeparator className="bg-bk-line" />
         <DropdownMenuItem onSelect={account.openSettings} className={menuItemClass}><Settings /> Account settings</DropdownMenuItem>
+        {guide?.enabled && <DropdownMenuItem onSelect={() => guide.openGuide({ later: true })} className={menuItemClass}><ListChecks /> Getting started guide</DropdownMenuItem>}
         <DropdownMenuItem asChild className={menuItemClass}><Link href="/app/settings"><CreditCard /> Plan &amp; billing</Link></DropdownMenuItem>
         <DropdownMenuItem asChild className={menuItemClass}><Link href="/app/teams"><Users /> Teams &amp; invitations</Link></DropdownMenuItem>
         <DropdownMenuItem asChild className={menuItemClass}><Link href="/developers/dashboard"><Code2 /> API &amp; usage</Link></DropdownMenuItem>
@@ -403,6 +408,11 @@ function SidebarContent({ flows, brand, counts, activeSlug, collapsed = false, o
 
       {collapsed && <div className="mx-auto mt-2 h-px w-8 bg-bk-line" />}
       <StudioNav brandId={brand.id} counts={counts} activeSlug={activeSlug} collapsed={collapsed} onNavigate={onNavigate} />
+      {/* The getting-started guide, at the foot of the sidebar until it is finished or hidden. On the large-screen
+          sidebar (the one with the collapse button) it opens beside the card; in the phone menu, as a panel. */}
+      <div className={cn('mt-auto pt-6', collapsed && 'flex justify-center')}>
+        <GuideCard collapsed={collapsed} popover={Boolean(onToggle)} onNavigate={onNavigate} />
+      </div>
     </div>
   )
 }
@@ -525,6 +535,7 @@ export default function AppShell({ flows, brand, counts: initialCounts, account:
     <ShellContext.Provider value={context}>
       <BillingBrandContext.Provider value={sharedId}>
       <TooltipProvider delayDuration={150}>
+        <GuideProvider brandId={brand.id} enabled={brand.role === 'owner'} scheduling={credits.summary?.features?.scheduling}>
         <div className={cn(appLayer, 'min-h-screen bg-bk-alt lg:flex')}>
           <a href="#app-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-bk-butter focus:px-4 focus:py-2 focus:font-bold focus:text-bk-ink">
             Skip to content
@@ -572,6 +583,7 @@ export default function AppShell({ flows, brand, counts: initialCounts, account:
           <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} flows={flows} brand={brand} activeSlug={activeSlug} credits={credits} account={account} onNotifications={openNotifications} />
           <NotificationSheet open={activitySheet} onOpenChange={setActivitySheet} activity={activity} />
         </div>
+        </GuideProvider>
       </TooltipProvider>
       </BillingBrandContext.Provider>
 

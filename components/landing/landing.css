@@ -55,3 +55,41 @@ html.bk-theme-vt::view-transition-new(root) {
   from { clip-path: circle(0 at var(--bk-vt-x) var(--bk-vt-y)); }
   to { clip-path: circle(var(--bk-vt-r) at var(--bk-vt-x) var(--bk-vt-y)); }
 }
+
+/* PostFlow: a step's progress line filling while it plays. */
+@keyframes bk-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* PostFlow: the scan line passing over the website, a cursor click, and a post or caption swapping language. */
+@keyframes bk-scan {
+  from { transform: translateY(-15%); }
+  to { transform: translateY(100%); }
+}
+@keyframes bk-ripple {
+  from { transform: scale(0.3); opacity: 1; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+@keyframes bk-swap {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* FeatureVisuals: the AI cutout floating gently above its transparent background. */
+@keyframes bk-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* HeroPosts: the three posts dealt into a fan; each card ends at its own --x and --r. */
+@keyframes bk-deal {
+  from { opacity: 0; transform: translateX(-50%) translateY(22px) rotate(0deg) scale(0.94); }
+  to { opacity: 1; transform: translateX(calc(-50% + var(--x))) rotate(var(--r)); }
+}
+
+/* HeroPosts: the next brand's posts fading in over the last ones, in place. */
+@keyframes bk-crossfade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

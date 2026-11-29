@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { startingCaption } from '@/lib/client/schedule'
 import { apiError } from '@/lib/client/billing'
+import { guideChanged } from '@/lib/client/guide'
 import { useAppShell } from '../AppShell'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
@@ -51,6 +52,7 @@ export function useSchedule(flowId) {
         body: JSON.stringify({ flowId, ideaId: idea.id, canvasId: canvas.id, topic: idea.topic, caption: startingCaption(copy) }),
       }), 'The post could not be approved. Please try again.')
       put(entry)
+      guideChanged()
       return entry
     } catch (error) {
       toast.error(error.message)
@@ -62,6 +64,7 @@ export function useSchedule(flowId) {
   const update = useCallback(async (id, changes) => {
     const entry = await readJson(await fetch(`/api/schedule/${id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(changes) }), 'Your changes could not be saved. Please try again.')
     put(entry)
+    guideChanged()
     return entry
   }, [])
 

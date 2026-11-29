@@ -70,6 +70,40 @@ function Meter({ value, max, label, className = '' }) {
   )
 }
 
+// Bought credits beside the month's butter: the palette's lilac, deeper on light backgrounds so it shows on the track.
+const BOUGHT_FILL = 'bg-[#9A8FE6] dark:bg-bk-lilac'
+
+/**
+ * Credits left in one bar of two parts: this month's (used first, renewed every month) and bought ones (used once
+ * the month's run out, never expiring). Each part is as wide as its share of the two and filled with what is left of
+ * it, so the filled length is the "credits left" number above it.
+ */
+function CreditsBar({ credits, className = '' }) {
+  const monthLeft = Math.max(0, credits.allowance - credits.used)
+  const parts = [
+    { id: 'month', size: credits.allowance, left: monthLeft, fill: 'bg-bk-butter', label: 'This month’s credits left' },
+    ...(credits.extra > 0 ? [{ id: 'bought', size: credits.extra, left: credits.extra, fill: BOUGHT_FILL, label: 'Bought credits left' }] : []),
+  ]
+  return (
+    <div className={cn('flex gap-1', className)}>
+      {parts.map(part => (
+        <div
+          key={part.id}
+          role="progressbar"
+          aria-label={part.label}
+          aria-valuemin={0}
+          aria-valuemax={part.size}
+          aria-valuenow={part.left}
+          className="h-2 min-w-[40px] basis-0 overflow-hidden rounded-full bg-bk-alt"
+          style={{ flexGrow: Math.max(1, part.size) }}
+        >
+          <div className={cn('h-full rounded-full transition-[width] duration-500', part.fill)} style={{ width: `${part.size > 0 ? Math.min(100, (part.left / part.size) * 100) : 0}%` }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** The plan the account is on, with what is about to happen to it. */
 function CurrentPlan({ summary }) {
   const plan = PLANS[summary.plan]
@@ -111,7 +145,7 @@ function PlanCard({ plan, period, summary, picked, disabled, busy, onChoose }) {
         <h3 className="font-bk-display text-[19px] font-bold tracking-[-0.02em]">{plan.name}</h3>
         {picked ? <span className="rounded-full bg-bk-fg px-2 py-0.5 text-[11px] font-bold text-bk-bg">Your pick</span>
           : current ? <span className="rounded-full bg-bk-alt px-2 py-0.5 text-[11px] font-bold text-bk-muted">Your plan</span>
-            : plan.popular && <span className="rounded-full bg-bk-butter px-2 py-0.5 text-[11px] font-bold text-bk-ink">Most popular</span>}
+            : plan.popular && <span className="rounded-full bg-bk-butter px-2 py-0.5 text-[11px] font-bold text-bk-ink">Recommended</span>}
       </div>
       <p className="mt-0.5 text-[13px] text-bk-muted">{plan.tagline}</p>
       <p className="mt-4 flex items-baseline gap-1.5">
@@ -376,23 +410,31 @@ export default function BillingSettings() {
                   {busy === 'credits' ? 'Opening checkout…' : `Buy ${CREDIT_PACK.credits} credits for ${formatPrice(CREDIT_PACK.price)}`}
                 </button>
               </div>
-              <Meter value={summary.credits.used} max={summary.credits.allowance} label="This month’s credits used" className="mt-5" />
-              {summary.trial.active ? (
+              <CreditsBar credits={summary.credits} className="mt-5" />
+              <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-bk-muted">
+                <li className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-bk-butter" />
+                  <span>
+                    <strong className="font-semibold tabular-nums text-bk-fg">{Math.max(0, summary.credits.allowance - summary.credits.used)} of {summary.credits.allowance}</strong>
+                    {summary.trial.active ? ' trial credits left' : ` left this month · renews ${dateText(summary.credits.renewsAt)}`}
+                  </span>
+                </li>
+                {summary.credits.extra > 0 && (
+                  <li className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', BOUGHT_FILL)} />
+                    <span><strong className="font-semibold tabular-nums text-bk-fg">{summary.credits.extra}</strong> bought · never expire</span>
+                  </li>
+                )}
+              </ul>
+              {summary.trial.active && (
                 // A trial is capped (TRIAL), which can look like the wrong plan: say so where the number is.
-                <p className="mt-2 text-[12.5px] leading-relaxed text-bk-fg/80">
-                  {summary.credits.used} of {summary.credits.allowance} trial credits used.{' '}
-                  <strong className="font-semibold">Your {PLANS[summary.plan].credits} credits a month start{summary.trial.endsAt ? ` on ${dateText(summary.trial.endsAt)}` : ''}, with the first payment.</strong>
-                </p>
-              ) : (
-                <p className="mt-2 text-[12.5px] text-bk-muted">
-                  {summary.credits.used} of {summary.credits.allowance} used this month · renews {dateText(summary.credits.renewsAt)}
+                <p className="mt-2 text-[12.5px] font-semibold leading-relaxed text-bk-fg/80">
+                  Your {PLANS[summary.plan].credits} credits a month start{summary.trial.endsAt ? ` on ${dateText(summary.trial.endsAt)}` : ''}, with the first payment.
                 </p>
               )}
               <p className="mt-3 flex gap-2 border-t border-bk-line pt-3 text-[12.5px] leading-relaxed text-bk-fg/80">
                 <Coins aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-bk-muted" />
-                {summary.credits.extra
-                  ? `Plus ${plural(summary.credits.extra, 'extra credit')}: they never expire and are used once the month’s credits run out.`
-                  : 'Extra credits never expire and are used once the month’s credits run out.'}
+                Bought credits never expire and are used once the month’s credits run out.
               </p>
             </div>
             <Usage summary={summary} />

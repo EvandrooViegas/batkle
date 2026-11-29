@@ -6,12 +6,11 @@ import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { useAuth } from '@clerk/nextjs'
 import { Menu, Moon, Sun, X } from 'lucide-react'
-import { BatkleLogo, Container, buttonClass, cn } from './brand'
+import { BatkleLogo, buttonClass, cn } from './brand'
 
 // Full paths, so the section links also work from the other pages that share this header (such as /developers).
 export const NAV_LINKS = [
   { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#demo', label: 'Demo' },
   { href: '/#features', label: 'Features' },
   { href: '/#pricing', label: 'Pricing' },
   { href: '/#faq', label: 'FAQ' },
@@ -19,7 +18,7 @@ export const NAV_LINKS = [
 ]
 
 const iconButton =
-  'inline-flex size-11 items-center justify-center rounded-[10px] border border-bk-field bg-bk-surface text-bk-fg transition-[border-color,transform] duration-200 hover:border-bk-fg/60 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg'
+  'inline-flex size-10 items-center justify-center rounded-lg text-bk-fg transition-[background-color,transform] duration-200 hover:bg-bk-alt active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bk-fg'
 
 const iconSwap = 'size-[18px] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:spin-in-90 motion-safe:zoom-in-50 motion-safe:duration-500'
 
@@ -71,6 +70,8 @@ export default function LandingHeader() {
   // Until Clerk has loaded, show what a visitor sees; most people here are not signed in yet.
   const { isSignedIn } = useAuth()
   const startLabel = isSignedIn ? 'Open app' : 'Add your brand'
+  // "Add your brand" doesn't fit beside the logo and menu button on a phone.
+  const phoneStartLabel = isSignedIn ? 'Open app' : 'Start free'
   const pathname = usePathname()
   const current = (href) => (href === pathname ? 'page' : undefined)
 
@@ -87,10 +88,12 @@ export default function LandingHeader() {
   }, [open])
 
   return (
-    <header className="sticky top-0 z-50 border-b border-bk-line bg-bk-bg/95 md:bg-bk-bg/85 md:backdrop-blur-md">
-      <Container className="flex h-16 items-center justify-between gap-6 sm:h-[72px]">
+    // A raised bar floating over the page, like the app's cards: 64 px tall with its gap above, 72 px from sm. The landing
+    // hero runs up behind it (LandingPage.jsx Hero).
+    <header className="sticky top-0 z-50 px-2.5 pt-2 sm:px-4 sm:pt-3">
+      <div className="mx-auto flex h-14 max-w-[1232px] items-center justify-between gap-4 rounded-2xl bg-bk-surface/90 px-3 shadow-bk-card backdrop-blur-md sm:h-[60px] sm:gap-6 sm:px-5">
         <Link href="/" aria-label="Batkle home" className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bk-fg">
-          <BatkleLogo size={36} />
+          <BatkleLogo size={32} />
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">
@@ -109,8 +112,11 @@ export default function LandingHeader() {
           </ul>
         </nav>
 
-        <div className="flex items-center gap-2.5">
-          <ThemeToggle />
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* On phones this moves into the menu, to leave room for the start button. */}
+          <div className="hidden sm:flex">
+            <ThemeToggle />
+          </div>
           {!isSignedIn && (
             <Link
               href="/sign-in"
@@ -119,8 +125,10 @@ export default function LandingHeader() {
               Sign in
             </Link>
           )}
-          <Link href="/app" className={buttonClass('primary', 'sm', 'hidden sm:inline-flex')}>
-            {startLabel}
+          {/* Below 360 px there's no room for it; the menu has the same link. */}
+          <Link href="/app" className={buttonClass('primary', 'sm', 'hidden min-[360px]:inline-flex max-sm:px-3.5')}>
+            <span className="sm:hidden">{phoneStartLabel}</span>
+            <span className="hidden sm:inline">{startLabel}</span>
           </Link>
           <button
             type="button"
@@ -133,28 +141,32 @@ export default function LandingHeader() {
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
         </div>
-      </Container>
+      </div>
 
       <div
         id="bk-mobile-nav"
         hidden={!open}
-        className="border-t border-bk-line bg-bk-bg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-2 motion-safe:duration-200 lg:hidden"
+        className="mx-auto mt-2 max-w-[1232px] rounded-2xl bg-bk-surface px-4 py-2 shadow-bk-pop motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-2 motion-safe:duration-200 lg:hidden"
       >
-        <Container className="py-3">
-          <ul>
+        <div>
+          <ul className="divide-y divide-bk-line">
             {NAV_LINKS.map((l) => (
               <li key={l.href}>
                 <Link
                   href={l.href}
                   onClick={() => setOpen(false)}
                   aria-current={current(l.href)}
-                  className="block border-b border-bk-line py-3.5 text-[17px] font-semibold text-bk-fg aria-[current=page]:underline aria-[current=page]:decoration-bk-butter aria-[current=page]:decoration-[3px] aria-[current=page]:underline-offset-8"
+                  className="block py-3.5 text-[17px] font-semibold text-bk-fg aria-[current=page]:underline aria-[current=page]:decoration-bk-butter aria-[current=page]:decoration-[3px] aria-[current=page]:underline-offset-8"
                 >
                   {l.label}
                 </Link>
               </li>
             ))}
           </ul>
+          <div className="flex items-center justify-between border-t border-bk-line py-2 sm:hidden">
+            <span className="text-[17px] font-semibold text-bk-fg">Theme</span>
+            <ThemeToggle />
+          </div>
           <Link href="/app" className={buttonClass('primary', 'md', 'mb-2 mt-4 w-full sm:hidden')}>
             {startLabel}
           </Link>
@@ -163,7 +175,7 @@ export default function LandingHeader() {
               Sign in
             </Link>
           )}
-        </Container>
+        </div>
       </div>
     </header>
   )

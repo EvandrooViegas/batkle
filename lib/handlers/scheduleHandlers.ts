@@ -43,14 +43,17 @@ export async function handleApprovePost(db: any, ownerId: string, body: any) {
   if (![flowId, ideaId, canvasId].every(v => typeof v === 'string' && v && v.length <= 100)) throw httpError(400, 'Choose a post to approve.')
   const [flow, canvas] = await Promise.all([
     db.collection('flows').findOne({ id: flowId, ownerId }, { projection: { _id: 1 } }),
-    db.collection('canvases').findOne({ id: canvasId, ownerId }, { projection: { _id: 0, type: 1, pages: 1 } }),
+    db.collection('canvases').findOne({ id: canvasId, ownerId }, { projection: { _id: 0, type: 1, pages: 1, story: 1, width: 1, height: 1 } }),
   ])
   if (!flow || !canvas) throw httpError(404, 'Post not found')
   await ensureIndexes(db)
 
   const now = new Date()
   const carousel = canvas.type === 'carousel'
-  const version = { canvasId, topic: text(body.topic, 300), format: carousel ? 'carousel' : 'single', slides: carousel ? canvas.pages?.length || 1 : 1, approvedAt: now, updatedAt: now }
+  // A story (9:16) is posted without a caption: Instagram and Facebook stories have none. The same test as
+  // isStoryCanvas in lib/client/schedule.js.
+  const story = canvas.story === true || (canvas.width === 1080 && canvas.height === 1920)
+  const version = { canvasId, topic: text(body.topic, 300), format: carousel ? 'carousel' : 'single', slides: carousel ? canvas.pages?.length || 1 : 1, ...(story ? { surface: 'story', caption: '' } : {}), approvedAt: now, updatedAt: now }
   const existing = await posts(db).findOne({ ownerId, flowId, ideaId })
   if (existing) {
     const restart = existing.status === 'posted' && existing.canvasId !== canvasId ? { status: 'approved', scheduledAt: null, postedAt: null } : {}
@@ -60,7 +63,7 @@ export async function handleApprovePost(db: any, ownerId: string, body: any) {
   const entry = {
     id: randomUUID(), ownerId, flowId, ideaId, ...version,
     status: 'approved', platforms: [], scheduledAt: null, timeZone: null, postedAt: null,
-    caption: text(body.caption, CAPTION_MAX), createdAt: now,
+    caption: story ? '' : text(body.caption, CAPTION_MAX), createdAt: now,
   }
   try {
     await posts(db).insertOne(entry)
@@ -85,7 +88,8 @@ export async function handleUpdateScheduledPost(db: any, ownerId: string, id: st
     if (!Array.isArray(body.platforms) || body.platforms.some((p: unknown) => !PLATFORM_IDS.includes(p as string))) throw httpError(400, 'Choose Instagram, TikTok or both.')
     next.platforms = PLATFORM_IDS.filter(p => body.platforms.includes(p))
   }
-  if ('caption' in body) {
+  // A story has no caption to change.
+  if ('caption' in body && entry.surface !== 'story') {
     if (typeof body.caption !== 'string') throw httpError(400, 'The caption must be text.')
     if (body.caption.length > CAPTION_MAX) throw httpError(400, `Keep the caption under ${CAPTION_MAX.toLocaleString('en-US')} characters.`)
     next.caption = body.caption

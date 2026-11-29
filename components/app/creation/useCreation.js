@@ -175,6 +175,8 @@ export function useCreation({ flowId, brandContext: suppliedBrand }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           brandContext, flowId, userIdea: request, format, images,
+          // A story is written for people who already follow the brand, with no caption.
+          ...(surface === 'story' ? { surface: 'story' } : {}),
           ...(slides !== 'auto' ? { slides } : {}),
           ...(language ? { language } : {}),
           existingTopics: recent.map(i => i.topic),

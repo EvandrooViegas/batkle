@@ -6,7 +6,7 @@ const { stripTypeScriptTypes } = require('node:module')
 const load = file => stripTypeScriptTypes(fs.readFileSync(file, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, ''))
 
 const schedule = new Function(load('lib/client/schedule.js') +
-  ';return { PLATFORM_IDS, CAPTION_MAX, HASHTAG_MAX, startingCaption, hashtagCount, scheduleState, toScheduledAt, toInputs, suggestedTime, scheduleProblem, platformNames, groupSchedule }')()
+  ';return { PLATFORM_IDS, CAPTION_MAX, HASHTAG_MAX, startingCaption, hashtagCount, scheduleState, toScheduledAt, toInputs, suggestedTime, scheduleProblem, platformNames, groupSchedule, isStoryCanvas, isStoryEntry, entryKind }')()
 
 let nextId = 0
 // Plans by account: scheduling (giving a post a time) is part of Pro and Business only.
@@ -126,6 +126,41 @@ test('only the owner can approve a post, and approving creates one entry per ide
 
   await handlers.handleApprovePost(db, 'user_1', body)
   assert.equal(db.data.scheduledPosts.length, 1)
+})
+
+test('an approved story has no caption: none is saved, edits cannot add one, and it is named as frames', async () => {
+  const db = fakeDb({
+    flows: [{ id: 'brand', ownerId: 'user_1' }],
+    canvases: [
+      { id: 's1', ownerId: 'user_1', type: 'single', story: true, width: 1080, height: 1920 },
+      // A story made before canvases were marked: known by its 9:16 size.
+      { id: 's2', ownerId: 'user_1', type: 'carousel', pages: [{}, {}, {}], width: 1080, height: 1920 },
+    ],
+  })
+  // The app sends the copy's caption; a story never keeps it.
+  const { body: one } = await handlers.handleApprovePost(db, 'user_1', { flowId: 'brand', ideaId: 'i1', canvasId: 's1', topic: 'Obra na Rua Direita', caption: 'Uma legenda de post\n\n#obras' })
+  assert.deepEqual([one.surface, one.caption, one.format], ['story', '', 'single'])
+  const { body: several } = await handlers.handleApprovePost(db, 'user_1', { flowId: 'brand', ideaId: 'i2', canvasId: 's2', caption: 'x' })
+  assert.deepEqual([several.surface, several.caption, several.slides], ['story', '', 3])
+
+  const { body: edited } = await handlers.handleUpdateScheduledPost(db, 'user_1', one.id, { caption: 'Added later' })
+  assert.equal(edited.caption, '')
+
+  assert.equal(schedule.entryKind(one), 'Story · One frame')
+  assert.equal(schedule.entryKind(several), 'Story · 3 frames')
+  assert.equal(schedule.entryKind({ format: 'carousel', slides: 5 }), 'Carousel · 5 slides')
+  assert.equal(schedule.entryKind({ format: 'single', slides: 1 }), 'Single post')
+  // An entry approved before stories were marked is known by its canvas.
+  assert.equal(schedule.entryKind({ format: 'single', slides: 1 }, { width: 1080, height: 1920 }), 'Story · One frame')
+  assert.equal(schedule.isStoryEntry({ format: 'single' }, { width: 1080, height: 1350 }), false)
+})
+
+test('a post keeps its caption when approved and edited', async () => {
+  const db = fakeDb({ flows: [{ id: 'brand', ownerId: 'user_1' }], canvases: [{ id: 'p1', ownerId: 'user_1', type: 'single', width: 1080, height: 1350 }] })
+  const { body: entry } = await handlers.handleApprovePost(db, 'user_1', { flowId: 'brand', ideaId: 'i1', canvasId: 'p1', caption: 'Caption' })
+  assert.deepEqual([entry.surface, entry.caption], [undefined, 'Caption'])
+  const { body: edited } = await handlers.handleUpdateScheduledPost(db, 'user_1', entry.id, { caption: 'New caption' })
+  assert.equal(edited.caption, 'New caption')
 })
 
 test('a rebuilt post keeps its schedule when approved again; a posted one starts over', async () => {

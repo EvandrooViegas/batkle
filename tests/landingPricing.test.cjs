@@ -8,7 +8,7 @@ const load = file => stripTypeScriptTypes(fs.readFileSync(file, 'utf8').replace(
 const plans = new Function(load('lib/billing/plans.ts') +
   ';return { PLANS, PLAN_IDS, PAID_PLAN_IDS, TRIAL, CREDIT_PACK, NEWSLETTER_DISCOUNT, SLIDES_PER_POST, CONTACT, approxPosts, formatPrice, isComingSoon, pricingRows }')()
 
-const PRICING_EXPORTS = 'freeMonths, yearlySavingLabel, monthlyEquivalent, priceParts, priceText, planHighlights, planCta, pricingFaqAnswer, creditFaqAnswer, pricingIntro, creditPackNote, trialNote, newsletterTitle, newsletterBlurb, newsletterConsent, newsletterOutcome'
+const PRICING_EXPORTS = 'freeMonths, yearlySavingLabel, monthlyEquivalent, priceParts, priceText, planHighlights, planCta, pricingFaqAnswer, creditFaqAnswer, heroOffer, pricingIntro, creditPackNote, trialNote, newsletterTitle, newsletterBlurb, newsletterConsent, newsletterOutcome'
 
 /** components/landing/pricingText.js with plans.ts injected; `overrides` swaps in other plan numbers. */
 function loadPricing(overrides = {}) {
@@ -97,6 +97,8 @@ test('the FAQ answers use the numbers in plans.ts', () => {
 })
 
 test('the intro, notes and newsletter copy come from plans.ts', () => {
+  assert.equal(text.heroOffer(), 'Free to start, no card needed. About 7 posts a month.')
+  assert.equal(loadPricing({ PLANS: { ...PLANS, free: { ...PLANS.free, credits: 4 } } }).heroOffer(), 'Free to start, no card needed. About 1 post a month.')
   assert.equal(text.pricingIntro(), 'Start free and upgrade when you need more. Pro and Business start with a 7-day free trial.')
   assert.deepEqual(text.creditPackNote(), { title: 'Extra credits.', text: '100 for $10, on any plan, and they never expire.' })
   assert.match(text.trialNote().text, /^Once per account, with 50 credits during the 7 days\./)
@@ -120,9 +122,9 @@ test('the newsletter form only reports success the server confirmed', () => {
   assert.equal(text.newsletterOutcome(502, null).message, 'Something went wrong. Please try again.')
 })
 
-test('the landing page has no pricing placeholders left', () => {
+test('the landing page has no placeholders left', () => {
   const page = fs.readFileSync('components/landing/LandingPage.jsx', 'utf8')
-  for (const placeholder of ['[ADD YOUR PRICING ANSWER', '[PLAN NAME]', '[PRICE]', '[FEATURE', '[Add your real plans']) {
+  for (const placeholder of ['[ADD YOUR PRICING ANSWER', '[PLAN NAME]', '[PRICE]', '[FEATURE', '[Add your real plans', '[CUSTOMER QUOTE', '[Name, role, company]']) {
     assert.ok(!page.includes(placeholder), `${placeholder} is still on the page`)
   }
   assert.match(page, /id="pricing"/)
@@ -132,7 +134,7 @@ test('the landing page has no pricing placeholders left', () => {
 test('the pricing components parse as JSX', t => {
   let parser
   try { parser = require('next/dist/compiled/babel/parser') } catch { return t.skip('no babel parser in node_modules') }
-  for (const file of ['LandingPage.jsx', 'PricingPlans.jsx', 'NewsletterForm.jsx', 'pricingText.js']) {
+  for (const file of ['LandingPage.jsx', 'LandingHeader.jsx', 'PricingPlans.jsx', 'NewsletterForm.jsx', 'pricingText.js']) {
     assert.doesNotThrow(() => parser.parse(fs.readFileSync(`components/landing/${file}`, 'utf8'), { sourceType: 'module', plugins: ['jsx'] }), file)
   }
 })

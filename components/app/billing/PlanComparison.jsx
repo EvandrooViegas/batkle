@@ -35,7 +35,7 @@ export default function PlanComparison({ current = null, className = '' }) {
                 {row.label}
               </th>
               {row.values.map((value, i) => (
-                <td key={PLAN_IDS[i]} className={cn('px-4 py-2.5 tabular-nums', mine(PLAN_IDS[i]))}>{row.comingSoon && typeof value === 'string' ? <span className="whitespace-nowrap font-semibold text-bk-muted">{value}</span> : <Cell value={value} />}</td>
+                <td key={PLAN_IDS[i]} className={cn('px-4 py-2.5 tabular-nums', mine(PLAN_IDS[i]))}><Cell value={value} /></td>
               ))}
             </tr>
           ))}
