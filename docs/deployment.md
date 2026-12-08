@@ -12,7 +12,7 @@ What has to be done before Batkle goes live on Vercel with real accounts and rea
 ## 2. Accounts and decisions
 
 - [ ] **A domain.** Clerk's production instance doesn't run on `*.vercel.app`; it needs a domain you own. Add it in Vercel → Settings → Domains and point its DNS at Vercel.
-- [ ] **Vercel Pro.** The Hobby plan is for non-commercial use only, and its cron jobs run at most once a day; reminders need a run every few minutes (step 8).
+- [ ] **Vercel Pro.** The Hobby plan is for non-commercial use only. (Reminders don't depend on it: cron-job.org runs them, step 8.)
 - [ ] **Terms, privacy and refund pages** are at `/terms`, `/privacy` and `/refunds` (linked in the footer and on sign-up). Before launch: put your postal address in `SELLER` in `lib/legal.ts`, have a lawyer read the three pages, and add their links in Stripe → Settings → Business → Public details (Checkout shows them). Keep them true when the product changes: prices and credits are read from `lib/billing/plans.ts`, the processor and cookie tables are written in `app/privacy/page.js`.
 - [ ] **One database or two.** Data belongs to accounts by Clerk user ID, and the production Clerk instance gives everyone a new ID, you included:
   - Brands, posts and galleries made before sign-in existed go to `LEGACY_DATA_OWNER_EMAIL` (step 4).
@@ -69,12 +69,10 @@ Not needed for launch. Text reminders don't appear on the pricing page or in the
 
 `/api/cron/reminders` sends the reminders that are due and gives back the credits of posts and ads that were never finished (a failed post costs nothing; each account's own also come back the next time its credits are read, so credits don't depend on this job). Something has to call it every 5 minutes with `Authorization: Bearer <CRON_SECRET>`; without `CRON_SECRET` it refuses to run.
 
-- [x] `CRON_SECRET` in Vercel Production (set on 15 November, stored as a secret).
-- [ ] The same value as the GitHub repository secret `CRON_SECRET` (Settings → Secrets and variables → Actions). `.github/workflows/reminders.yml` then calls the job every 5 minutes, free on a public repository; GitHub can start runs a few minutes late and pauses them after 60 days without a commit. Check it under Actions → Reminders (“Run workflow” runs it at once).
-- [ ] Later, on Vercel Pro, the schedule can move to `vercel.json` at the project root, where Vercel sends the header itself (on Hobby this schedule fails the deployment), and the workflow can be deleted:
-  ```json
-  { "crons": [{ "path": "/api/cron/reminders", "schedule": "*/5 * * * *" }] }
-  ```
+- [x] `CRON_SECRET` in Vercel Production, stored as a secret, so it can't be read back. The current value (made on 8 December) is also in `.env.local`. To change it: put the new value in both, redeploy production, then update the header in cron-job.org.
+- [ ] **cron-job.org** (free) calls the job: Create cronjob → URL `https://www.batkle.com/api/cron/reminders`, every 5 minutes, Advanced → Headers → `Authorization` = `Bearer <CRON_SECRET>`, notifications on failure. "Test run" should answer 200 with `{"candidates":0,…}`; 401 means the header is wrong. A run takes a few seconds, well inside its 30-second limit, and two runs at once never send a reminder twice.
+
+GitHub Actions was tried first and dropped on 8 December: its "every 5 minutes" schedule ran only every 5 to 26 hours. Vercel's own cron jobs run once a day on Hobby.
 
 ## 9. The other environment variables
 
@@ -107,5 +105,5 @@ Plus Clerk (step 4), Stripe (5), Resend (6), R2 (3) and `CRON_SECRET` (8). Leave
 - [ ] Sign in as `LEGACY_DATA_OWNER_EMAIL`: the old brands appear and Vercel's logs show `[auth] … took over N brands, …`.
 - [ ] Create a brand and a post; the images load (from R2).
 - [ ] Buy Pro with a real card: the plan changes in Settings and Stripe shows the webhook answered 200. Then cancel in the Billing Portal and refund in Stripe (Stripe keeps its fee).
-- [ ] Schedule a post a few minutes ahead: the reminder email arrives, and Vercel → Cron Jobs shows the runs.
+- [ ] Schedule a post a few minutes ahead: the reminder email arrives, and cron-job.org's history shows the runs answering 200.
 - [ ] For the first days, watch the function logs for timeouts on long generations and for `[billing]` errors.
