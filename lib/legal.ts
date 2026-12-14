@@ -6,8 +6,8 @@ export const SELLER = {
   name: 'Evandro Viegas',
   trading: 'Batkle',
   country: 'Portugal',
-  /** Street, postcode and city. */
-  address: '',
+  /** Postcode and city (the owner keeps the street private). */
+  address: '2745-714 Lisbon, Portugal',
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@batkle.com',
 }
 
