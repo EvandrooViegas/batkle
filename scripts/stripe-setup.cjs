@@ -111,7 +111,10 @@ async function ensureCoupon(stripe, plans, log) {
 async function ensurePortal(stripe, plans, prices, baseUrl, log) {
   const base = (baseUrl || '').trim().replace(/\/+$/, '')
   const settings = {
-    business_profile: { headline: 'Manage your Batkle plan and billing' },
+    business_profile: {
+      headline: 'Manage your Batkle plan and billing',
+      ...(/^https:\/\//.test(base) ? { privacy_policy_url: `${base}/privacy`, terms_of_service_url: `${base}/terms` } : {}),
+    },
     ...(/^https:\/\//.test(base) ? { default_return_url: `${base}/app/settings#plan` } : {}),
     features: {
       customer_update: { enabled: true, allowed_updates: ['name', 'address'] },
