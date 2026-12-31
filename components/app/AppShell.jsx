@@ -149,6 +149,88 @@ function BrandItem({ flow, current, onSelect }) {
   )
 }
 
+const brandListLabel = 'px-2 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-bk-muted'
+
+/** What the brand card shows: the brand, what it is to the account, and that it opens the brand list. */
+function BrandCardBody({ brand }) {
+  return (
+    <>
+      <BrandTile name={brand.name} logo={brand.logo} logoOnDark={brand.logoOnDark} size={34} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13.5px] font-bold leading-tight">{brand.name}</span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-bk-muted">{brand.role === 'owner' ? `Brand · ${brand.language}` : `Shared · ${ROLE_NAMES[brand.role]}`}</span>
+      </span>
+      <ChevronsUpDown className="size-4 shrink-0 text-bk-muted" strokeWidth={STROKE} aria-hidden="true" />
+    </>
+  )
+}
+
+/**
+ * The brand card in the phone menu: the list opens in place, below the card. The menu is a sheet (a modal dialog),
+ * and a dropdown inside it never opened: the sheet took the focus back, which closed the dropdown at once.
+ */
+function BrandListInPlace({ flows, brand, activeSlug, onDelete, onNavigate }) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const slug = BRAND_PAGES.includes(activeSlug) ? activeSlug : 'creation'
+  const own = flows.filter(f => !f.shared), shared = flows.filter(f => f.shared)
+  const row = 'flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-bk-alt ' + focusRing
+  const go = href => { onNavigate?.(); router.push(href) }
+  const item = flow => {
+    const name = flow.brandContext?.name || flow.name || 'Untitled brand'
+    const logo = brandLogo(flow.brandContext)
+    const current = flow.id === brand.id
+    return (
+      <li key={flow.id}>
+        <button type="button" aria-current={current ? 'page' : undefined} onClick={() => (current ? setOpen(false) : go(`/app/${flow.id}/${slug}`))} className={row}>
+          <BrandTile name={name} logo={logo.src} logoOnDark={logo.onDark} size={28} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{name}</span>
+            {flow.shared && <span className="block truncate text-[11.5px] font-normal text-bk-muted">{flow.shared.owner} · {ROLE_NAMES[flow.shared.role]}</span>}
+          </span>
+          {current && <Check className="size-4 shrink-0 text-bk-fg" strokeWidth={STROKE} aria-label="Current brand" />}
+        </button>
+      </li>
+    )
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="phone-brand-list"
+        aria-label={`${brand.name}: switch brand`}
+        onClick={() => setOpen(value => !value)}
+        data-state={open ? 'open' : 'closed'}
+        className={cn(raised, 'flex w-full items-center gap-2.5 rounded-xl p-2 pr-2.5 text-left', openable, focusRing)}
+      >
+        <BrandCardBody brand={brand} />
+      </button>
+      {open && (
+        <div id="phone-brand-list" className={cn(raised, thinIcons, 'mt-1.5 rounded-xl p-1.5')}>
+          <p className={brandListLabel}>{shared.length ? 'Your brands' : 'Brands'}</p>
+          {own.length ? <ul>{own.map(item)}</ul> : <p className="px-2 pb-1.5 text-[12.5px] text-bk-muted">None yet.</p>}
+          {shared.length > 0 && (
+            <>
+              <div className="my-1 h-px bg-bk-line" />
+              <p className={brandListLabel}>Shared with you</p>
+              <ul>{shared.map(item)}</ul>
+            </>
+          )}
+          <div className="my-1 h-px bg-bk-line" />
+          <button type="button" onClick={() => go('/app/new')} className={row}><Plus className="size-4 shrink-0" strokeWidth={STROKE} aria-hidden="true" /> Add brand</button>
+          {brand.role === 'owner' && (
+            <button type="button" onClick={onDelete} className={cn(row, 'text-[#C2412F] hover:bg-[#C2412F]/10 dark:text-[#F0826F]')}>
+              <Trash2 className="size-4 shrink-0" strokeWidth={STROKE} aria-hidden="true" /> Delete {brand.name}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * The brand card: the whole card opens the brand list: the account's own brands, then those shared with it, then
  * adding a brand and (for its owner) deleting this one.
@@ -158,7 +240,7 @@ function BrandSwitcher({ flows, brand, activeSlug, onDelete, compact }) {
   const slug = BRAND_PAGES.includes(activeSlug) ? activeSlug : 'creation'
   const own = flows.filter(f => !f.shared), shared = flows.filter(f => f.shared)
   const item = flow => <BrandItem key={flow.id} flow={flow} current={flow.id === brand.id} onSelect={() => flow.id !== brand.id && router.push(`/app/${flow.id}/${slug}`)} />
-  const label = 'px-2 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-bk-muted'
+  const label = brandListLabel
 
   return (
     // Non-modal so opening the delete dialog from a menu item never leaves the page unclickable.
@@ -171,12 +253,7 @@ function BrandSwitcher({ flows, brand, activeSlug, onDelete, compact }) {
         </RailTip>
       ) : (
         <DropdownMenuTrigger aria-label={`${brand.name}: switch brand`} className={cn(raised, 'flex w-full items-center gap-2.5 rounded-xl p-2 pr-2.5 text-left', openable, focusRing)}>
-          <BrandTile name={brand.name} logo={brand.logo} logoOnDark={brand.logoOnDark} size={34} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13.5px] font-bold leading-tight">{brand.name}</span>
-            <span className="mt-0.5 block truncate text-[11.5px] text-bk-muted">{brand.role === 'owner' ? `Brand · ${brand.language}` : `Shared · ${ROLE_NAMES[brand.role]}`}</span>
-          </span>
-          <ChevronsUpDown className="size-4 shrink-0 text-bk-muted" strokeWidth={STROKE} aria-hidden="true" />
+          <BrandCardBody brand={brand} />
         </DropdownMenuTrigger>
       )}
       <DropdownMenuContent align="start" side={compact ? 'right' : 'bottom'} sideOffset={6} className={cn(appLayer, thinIcons, 'max-h-[min(560px,calc(100vh-96px))] w-64 overflow-y-auto rounded-xl border-bk-line bg-bk-surface p-1.5 shadow-bk-pop', !compact && 'w-[var(--radix-dropdown-menu-trigger-width)] min-w-[224px]')}>
@@ -373,7 +450,7 @@ function AccountMenu({ account, credits, size = 34 }) {
   )
 }
 
-function SidebarContent({ flows, brand, counts, activeSlug, collapsed = false, onToggle, onNavigate, onDelete, onSearch }) {
+function SidebarContent({ flows, brand, counts, activeSlug, collapsed = false, phone = false, onToggle, onNavigate, onDelete, onSearch }) {
   const toggleLabel = collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'
   const toggle = onToggle && (
     <RailTip show={collapsed} label={toggleLabel}>
@@ -402,7 +479,9 @@ function SidebarContent({ flows, brand, counts, activeSlug, collapsed = false, o
       </div>
 
       <div className={cn('mt-4', collapsed ? 'flex flex-col items-center gap-2' : 'space-y-2.5')}>
-        <BrandSwitcher flows={flows} brand={brand} activeSlug={activeSlug} onDelete={onDelete} compact={collapsed} />
+        {phone
+          ? <BrandListInPlace flows={flows} brand={brand} activeSlug={activeSlug} onDelete={onDelete} onNavigate={onNavigate} />
+          : <BrandSwitcher flows={flows} brand={brand} activeSlug={activeSlug} onDelete={onDelete} compact={collapsed} />}
         {onSearch && <SearchButton collapsed={collapsed} onSearch={onSearch} />}
       </div>
 
@@ -572,7 +651,7 @@ export default function AppShell({ flows, brand, counts: initialCounts, account:
               <SheetClose className={appButton('outline', 'xs', 'absolute right-3 top-4 z-10 size-8 px-0')} aria-label="Close menu">
                 <X className="size-4" />
               </SheetClose>
-              <SidebarContent {...sidebarProps} onNavigate={() => setMenuOpen(false)} onSearch={() => { setMenuOpen(false); setSearchOpen(true) }} />
+              <SidebarContent {...sidebarProps} phone onNavigate={() => setMenuOpen(false)} onSearch={() => { setMenuOpen(false); setSearchOpen(true) }} />
             </SheetContent>
           </Sheet>
 
