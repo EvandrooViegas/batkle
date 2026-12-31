@@ -1,0 +1,9 @@
+/*
+ * Backup faces for the sample brands' fonts (brandFonts.js): Arial or Times New Roman sized to each typeface, so the
+ * "what Batkle read" row doesn't shift when the real font arrives. The values are the ones next/font/google used.
+ */
+@font-face { font-family: 'Manrope Fallback'; src: local("Arial"); ascent-override: 103.31%; descent-override: 29.07%; line-gap-override: 0.00%; size-adjust: 103.19%; }
+@font-face { font-family: 'Barlow Condensed Fallback'; src: local("Arial"); ascent-override: 130.73%; descent-override: 26.15%; line-gap-override: 0.00%; size-adjust: 76.49%; }
+@font-face { font-family: 'Playfair Display Fallback'; src: local("Times New Roman"); ascent-override: 97.25%; descent-override: 22.56%; line-gap-override: 0.00%; size-adjust: 111.26%; }
+@font-face { font-family: 'Nunito Fallback'; src: local("Arial"); ascent-override: 99.71%; descent-override: 34.82%; line-gap-override: 0.00%; size-adjust: 101.39%; }
+@font-face { font-family: 'Fraunces Fallback'; src: local("Times New Roman"); ascent-override: 84.71%; descent-override: 22.09%; line-gap-override: 0.00%; size-adjust: 115.45%; }
