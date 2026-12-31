@@ -5,6 +5,7 @@ import HeroPosts from './HeroPosts'
 import PostFlow from './PostFlow'
 import { ApiMock, CutoutMock, EditorMock, LanguagePair } from './FeatureVisuals'
 import AppPreview from './AppPreview'
+import BrandMark from './BrandMark'
 import { PlatformIcon } from '@/components/app/schedule/platforms'
 import ScrollReveal from './ScrollReveal'
 import SmoothScroll from './SmoothScroll'
@@ -264,7 +265,7 @@ function BrandBookMock() {
           <span className="block text-[9.5px] font-bold uppercase tracking-[0.14em] text-bk-cream/60">Brand book</span>
           <span className="block truncate font-bk-display text-[18px] font-bold tracking-[-0.03em]">Cedar Ridge Builders</span>
         </span>
-        <img src="/landing/brands/construction-mark.svg" alt="" className="size-9 shrink-0" />
+        <BrandMark brandKey="construction" ground="dark" className="size-9 shrink-0" />
       </div>
       <ul className="divide-y divide-bk-line px-4 text-[13px]">
         {PROFILE_CHAPTERS.map((chapter, i) => (

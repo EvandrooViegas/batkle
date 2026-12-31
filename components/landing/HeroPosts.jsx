@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react'
 import { batkleFonts } from '@/lib/batkleFonts'
+import BrandMark from './BrandMark'
 import Flag, { flagOf } from './Flag'
 import { cn } from './brand'
 import { BRAND_FONTS, loadBrandFont } from './brandFonts'
@@ -123,7 +124,7 @@ function Expanded({ brand, index, onIndex, onClose }) {
           <button type="button" aria-label="Next post" onClick={() => onIndex(i => (i + 1) % 3)} className={cn(roundButton, 'absolute right-2 top-1/2 -translate-y-1/2 sm:-right-14')}><ChevronRight className="size-5" /></button>
         </div>
         <div className="mt-4 flex w-full max-w-[min(100%,calc(78svh*0.8))] items-center gap-3 text-bk-cream">
-          <img src={`/landing/brands/${brand.key}-mark.svg`} alt="" width={32} height={32} className="size-8 shrink-0 rounded-lg" />
+          <BrandMark brandKey={brand.key} ground="dark" width={32} height={32} className="size-8 shrink-0 rounded-lg" />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[14px] font-bold">{brand.name}</span>
             <span className="block truncate text-[12.5px] text-bk-cream/70">{post.design} design · {index + 1} of 3</span>
@@ -324,7 +325,8 @@ export default function HeroPosts() {
                   focusRing,
                 )}
               >
-                <img src={`/landing/brands/${b.key}-mark.svg`} alt="" width={20} height={20} draggable={false} className="size-5 shrink-0" />
+                {/* The selected chip is ink in light mode and light in dark mode; the others the other way round. */}
+                <BrandMark brandKey={b.key} ground={on ? 'inverse' : 'auto'} width={20} height={20} draggable={false} className="size-5 shrink-0" />
                 {b.domain}
                 <Flag code={flagOf(b.locale)} title={b.language} className="h-[11px] w-4 rounded-[2px]" />
                 {on && motion && (

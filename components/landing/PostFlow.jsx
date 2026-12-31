@@ -5,6 +5,7 @@ import { RESEARCH_STEPS } from '@/lib/client/onboarding'
 import { StageBar } from '@/components/app/creation/StageBar'
 import { PlatformIcon } from '@/components/app/schedule/platforms'
 import { raisedClass } from '@/components/app/ui'
+import BrandMark from './BrandMark'
 import { cn } from './brand'
 
 /** The languages the finished post can be switched to. */
@@ -352,7 +353,7 @@ function ProfilePanel({ brand, t, flip }) {
   const versions = [
     { ground: 'bg-white ring-1 ring-inset ring-bk-ink/10', src: logoSrc(brand), img: 'h-5 w-auto max-w-full' },
     { ground: 'bg-[#16151C] dark:ring-1 dark:ring-inset dark:ring-white/15', src: logoSrc(brand, '-dark'), img: 'h-5 w-auto max-w-full' },
-    { ground: 'bg-bk-alt ring-1 ring-inset ring-bk-line', src: logoSrc(brand, '-mark'), img: 'size-7' },
+    { ground: 'bg-bk-alt ring-1 ring-inset ring-bk-line', src: logoSrc(brand, '-mark'), img: 'size-7', mark: true },
   ]
   return (
     <div className="grid w-full items-center gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] md:gap-8">
@@ -371,7 +372,8 @@ function ProfilePanel({ brand, t, flip }) {
               className={cn('flex h-11 items-center justify-center rounded-lg px-2 motion-reduce:transition-none', v.ground)}
               style={{ transform: at(450 + i * 160) ? 'rotateY(0deg)' : 'rotateY(85deg)', opacity: at(450 + i * 160) ? 1 : 0, transition: `transform 550ms ${EASE}, opacity 300ms` }}
             >
-              <img src={v.src} alt="" className={v.img} />
+              {/* bk-alt is light in light mode and dark in dark mode: the mark follows the theme. */}
+              {v.mark ? <BrandMark brandKey={brand.key} ground="auto" className={v.img} /> : <img src={v.src} alt="" className={v.img} />}
             </span>
           ))}
         </div>
