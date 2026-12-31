@@ -4,6 +4,7 @@ import { loadAccount, requireUserId } from '@/lib/auth'
 import { getBillingSummary, loadBilling, releaseCharge } from '@/lib/billing/account'
 import { CREDIT_PACK, NEWSLETTER_DISCOUNT, PLANS, PLAN_IDS, TRIAL } from '@/lib/billing/plans'
 import { billingErrorResponse, createCheckoutSession, createPortalSession, paymentsConfigured, readPurchase } from '@/lib/billing/stripe'
+import { redeemCode } from '@/lib/billing/codes'
 import { brandRole } from '@/lib/teams'
 
 export const runtime = 'nodejs'
@@ -25,6 +26,8 @@ async function ownerName(db, userId) {
  *   POST /api/billing/release    { chargeRef, flowId? } → { status }: a post or ad that failed gives its credits back
  *                                ('refunded'; 'settled' when it was made after all). In a brand shared with the
  *                                account (`flowId`), the charge is the brand owner's.
+ *   POST /api/billing/redeem     { code } → { plan, planName, endsAt }: an access code from the admin gives a plan
+ *                                for a while, with no card (lib/billing/codes.ts)
  */
 async function handle(request, { params }) {
   const path = (await params)?.path || []
@@ -67,6 +70,10 @@ async function handle(request, { params }) {
     }
     if (path.length === 1 && path[0] === 'portal' && method === 'POST') {
       return NextResponse.json(await createPortalSession(db, userId, origin), { headers: noStore })
+    }
+    if (path.length === 1 && path[0] === 'redeem' && method === 'POST') {
+      const body = await request.json().catch(() => null)
+      return NextResponse.json(await redeemCode(db, userId, body?.code), { headers: noStore })
     }
     if (path.length === 1 && path[0] === 'release' && method === 'POST') {
       const body = await request.json().catch(() => null)

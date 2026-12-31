@@ -12,8 +12,9 @@ export const dynamic = 'force-dynamic'
 
 export const metadata = { title: 'Settings · Batkle' }
 
-// Query parameters worth keeping through sign-up and onboarding: the plan picked on the pricing page.
-const KEPT_PARAMS = ['plan', 'interval']
+// Query parameters worth keeping through sign-up and onboarding: the plan picked on the pricing page, and an access
+// code from its link (redeemed with a click in Plan & billing).
+const KEPT_PARAMS = { plan: /^[a-z]{1,20}$/, interval: /^[a-z]{1,20}$/, code: /^[A-Za-z0-9-]{4,32}$/ }
 
 /**
  * /app/settings: the account's name (#profile), its plan, credits and billing (#plan, #credits), and how reminders reach the person
@@ -23,7 +24,7 @@ const KEPT_PARAMS = ['plan', 'interval']
 export default async function SettingsPage({ searchParams }) {
   const params = (await searchParams) || {}
   const kept = new URLSearchParams()
-  for (const key of KEPT_PARAMS) if (typeof params[key] === 'string' && /^[a-z]{1,20}$/.test(params[key])) kept.set(key, params[key])
+  for (const [key, pattern] of Object.entries(KEPT_PARAMS)) if (typeof params[key] === 'string' && pattern.test(params[key])) kept.set(key, params[key])
   const query = kept.toString()
   const account = await requireOnboardedAccount(`/app/settings${query ? `?${query}` : ''}`)
   const flows = await getFlows()

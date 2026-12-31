@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Coins, CreditCard, ExternalLink, Loader2 } from 'lucide-react'
 import { CONTACT, CREDIT_PACK, PAID_PLAN_IDS, PLANS, SLIDES_PER_POST, TRIAL, approxPosts, formatPrice, isComingSoon, isInterval, isPaidPlanId } from '@/lib/billing/plans'
+import { appField } from '../field'
 import { contactHref } from '@/lib/client/billing'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import PlanComparison from '../billing/PlanComparison'
-import { announceCreditsChanged, billingRequest, useBilling } from '../billing/useBilling'
+import { announceCreditsChanged, announcePlanChanged, billingRequest, useBilling } from '../billing/useBilling'
 import { Eyebrow, Notice, SegmentedTabs, appButton, panelClass } from '../ui'
 
 const RANK = { free: 0, pro: 1, business: 2 }
@@ -20,7 +21,9 @@ const TEXTS_SOON = isComingSoon('textReminders')
 const TRIAL_TEXTS = TEXTS_SOON ? '' : ` and ${plural(TRIAL.textReminders, 'text reminder')}`
 
 /** What a change to the plan or credits looks like, to notice when the webhook has caught up. */
-const signature = summary => JSON.stringify(summary && [summary.plan, summary.status, summary.interval, summary.trial?.active, summary.cancelAtPeriodEnd, summary.hasSubscription, summary.credits?.allowance, summary.credits?.left, summary.credits?.extra])
+const signature = summary => JSON.stringify(summary && [summary.plan, summary.status, summary.interval, summary.trial?.active, summary.cancelAtPeriodEnd, summary.hasSubscription, summary.credits?.allowance, summary.credits?.left, summary.credits?.extra, summary.grant?.endsAt])
+/** The plan the account pays for (an access code can give a higher one for a while). */
+const ownPlan = summary => summary.paidPlan || summary.plan
 
 function priceParts(plan, period) {
   if (period === 'year') return { amount: formatPrice(plan.price.year), unit: 'a year', detail: `≈ ${formatPrice(Math.round((plan.price.year / 12) * 100) / 100)} a month, billed yearly` }
@@ -38,12 +41,17 @@ function highlights(plan) {
   ].filter(Boolean)
 }
 
-/** The plan card's button: the trial when there is one to start, else an upgrade or a switch. */
+/**
+ * The plan card's button: the trial when there is one to start, else an upgrade or a switch. With an access code,
+ * the plans it already gives can be subscribed to, to keep them once it ends.
+ */
 function choiceLabel(plan, period, summary) {
-  if (summary.plan === plan.id && (summary.interval || 'month') === period) return 'Current plan'
+  const own = ownPlan(summary)
+  if (own === plan.id && (summary.interval || 'month') === period) return 'Current plan'
   if (summary.trial.available && plan.trialDays) return `Start ${plan.trialDays}-day free trial`
-  if (summary.plan === plan.id) return `Switch to ${period === 'year' ? 'yearly' : 'monthly'}`
-  return RANK[plan.id] > RANK[summary.plan] ? `Upgrade to ${plan.name}` : `Switch to ${plan.name}`
+  if (own === plan.id) return `Switch to ${period === 'year' ? 'yearly' : 'monthly'}`
+  if (summary.grant && RANK[plan.id] <= RANK[summary.plan]) return `Subscribe to ${plan.name}`
+  return RANK[plan.id] > RANK[own] ? `Upgrade to ${plan.name}` : `Switch to ${plan.name}`
 }
 
 function Section({ id, title, description, actions, children }) {
@@ -107,11 +115,14 @@ function CreditsBar({ credits, className = '' }) {
 /** The plan the account is on, with what is about to happen to it. */
 function CurrentPlan({ summary }) {
   const plan = PLANS[summary.plan]
-  const paid = summary.plan !== 'free'
-  const price = paid && formatPrice(plan.price[summary.interval || 'month'])
+  const own = PLANS[ownPlan(summary)]
+  const paid = own.id !== 'free'
+  const price = paid && formatPrice(own.price[summary.interval || 'month'])
   const per = summary.interval === 'year' ? 'a year' : 'a month'
+  const grant = summary.grant
   let line = `${plural(plan.brands, 'brand')} and ${plan.credits} credits a month. Upgrade whenever you like.`
-  if (summary.trial.active && summary.cancelAtPeriodEnd) line = `Free trial until ${dateText(summary.trial.endsAt)}. You’ve cancelled, so it ends then and nothing is charged.`
+  if (grant) line = `From ${grant.code ? `the access code ${grant.code}` : 'an access code'}, until ${dateText(grant.endsAt)}. Then you’re back on ${paid ? `your ${own.name} plan` : `Free, unless you choose a plan below`}.`
+  else if (summary.trial.active && summary.cancelAtPeriodEnd) line = `Free trial until ${dateText(summary.trial.endsAt)}. You’ve cancelled, so it ends then and nothing is charged.`
   else if (summary.trial.active) line = `Free trial until ${dateText(summary.trial.endsAt)}. Then ${price} ${per}, unless you cancel before.`
   else if (paid && summary.cancelAtPeriodEnd) line = `Ends on ${dateText(summary.currentPeriodEnd)}. You keep ${plan.name} until then.`
   else if (paid) line = `${price} ${per}${summary.currentPeriodEnd ? ` · renews ${dateText(summary.currentPeriodEnd)}` : ''}`
@@ -120,14 +131,15 @@ function CurrentPlan({ summary }) {
       <Eyebrow>Current plan</Eyebrow>
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="font-bk-display text-[26px] font-bold leading-tight tracking-[-0.03em]">{plan.name}</p>
-        {summary.trial.active && <span className="rounded-full bg-bk-butter px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-bk-ink">Trial</span>}
-        {paid && summary.interval && !summary.trial.active && <span className="text-[13px] font-semibold text-bk-muted">{summary.interval === 'year' ? 'Yearly' : 'Monthly'}</span>}
+        {grant ? <span className="rounded-full bg-bk-butter px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-bk-ink">Access code</span>
+          : summary.trial.active && <span className="rounded-full bg-bk-butter px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-bk-ink">Trial</span>}
+        {paid && summary.interval && !summary.trial.active && !grant && <span className="text-[13px] font-semibold text-bk-muted">{summary.interval === 'year' ? 'Yearly' : 'Monthly'}</span>}
       </div>
       <p className="mt-1 text-[13.5px] text-bk-fg/80">{line}</p>
-      {summary.trial.active && <p className="mt-1 text-[12.5px] text-bk-muted">During the trial you have {TRIAL.credits} credits{TRIAL_TEXTS}; the full allowance starts with the first payment.</p>}
-      {paid && summary.cancelAtPeriodEnd && <Notice tone="warning" className="mt-3">Your plan is set to end. To keep it, renew it in Manage billing.</Notice>}
-      {summary.status === 'past_due' && <Notice tone="warning" className="mt-3">Your last payment didn’t go through. Update your card in Manage billing to keep {plan.name}.</Notice>}
-      {summary.status === 'unpaid' && <Notice tone="warning" className="mt-3">Payments for your plan failed, so you’re on Free for now. Update your card in Manage billing to get it back.</Notice>}
+      {summary.trial.active && !grant && <p className="mt-1 text-[12.5px] text-bk-muted">During the trial you have {TRIAL.credits} credits{TRIAL_TEXTS}; the full allowance starts with the first payment.</p>}
+      {paid && summary.cancelAtPeriodEnd && <Notice tone="warning" className="mt-3">Your {own.name} plan is set to end. To keep it, renew it in Manage billing.</Notice>}
+      {summary.status === 'past_due' && <Notice tone="warning" className="mt-3">Your last payment didn’t go through. Update your card in Manage billing to keep {own.name}.</Notice>}
+      {summary.status === 'unpaid' && <Notice tone="warning" className="mt-3">Payments for your plan failed, so you’re on {grant ? 'your access code’s plan' : 'Free'} for now. Update your card in Manage billing to get it back.</Notice>}
       {summary.status === 'incomplete' && <Notice className="mt-3">Your payment is still being confirmed. This page shows your plan as soon as it’s done.</Notice>}
     </div>
   )
@@ -169,6 +181,63 @@ function PlanCard({ plan, period, summary, picked, disabled, busy, onChoose }) {
         {busy ? opening : label}
       </button>
     </li>
+  )
+}
+
+/**
+ * An access code from Batkle: a plan for a while, no card. Its link fills it in (`initial`) and the page scrolls
+ * here; it is used only with a click. Discount codes are Stripe's, entered at checkout.
+ */
+function RedeemCode({ initial, onRedeemed }) {
+  const [value, setValue] = useState(initial || '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => { if (initial) setValue(initial) }, [initial])
+
+  const submit = async event => {
+    event.preventDefault()
+    if (!value.trim() || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await billingRequest('/api/billing/redeem', { code: value })
+      setValue('')
+      onRedeemed(result)
+    } catch (e) {
+      setError(/failed to fetch|network/i.test(e.message) ? 'Batkle couldn’t reach its server. Check your connection and try again.' : e.message)
+    }
+    setBusy(false)
+  }
+
+  return (
+    <form
+      id="code"
+      onSubmit={submit}
+      className={cn(panelClass, 'mt-4 scroll-mt-24 p-4 sm:p-5', initial && 'ring-2 ring-bk-fg ring-offset-2 ring-offset-bk-alt')}
+    >
+      <label htmlFor="access-code" className="text-[14px] font-semibold">Have an access code?</label>
+      <p id="access-code-help" className="mt-0.5 text-[12.5px] text-bk-muted">It gives you a plan for a set time, with no card. Discount codes go in at checkout instead.</p>
+      <div className="mt-3 flex gap-2">
+        <input
+          id="access-code"
+          value={value}
+          onChange={e => { setValue(e.target.value.toUpperCase()); setError('') }}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={40}
+          placeholder="BATKLE-7KQ2MX"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'access-code-error' : 'access-code-help'}
+          className={appField('h-10 text-[14px] tracking-[0.04em]')}
+        />
+        <button type="submit" disabled={busy || !value.trim()} className={appButton(initial ? 'primary' : 'outline', 'md', 'h-10 shrink-0')}>
+          {busy && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+          {busy ? 'Checking…' : 'Use code'}
+        </button>
+      </div>
+      {error && <p id="access-code-error" role="alert" className="mt-2 text-[12.5px] font-semibold text-[#C2412F] dark:text-[#F0826F]">{error}</p>}
+    </form>
   )
 }
 
@@ -221,20 +290,22 @@ export default function BillingSettings() {
   const [checkout, setCheckout] = useState(null)
   const [busy, setBusy] = useState(null)
   const [actionError, setActionError] = useState(null)
+  const [linkCode, setLinkCode] = useState('')
   const announced = useRef(null)
   const scrolled = useRef(false)
   const intervalFromUrl = useRef(false)
 
-  // The query the pricing page and Stripe send back with, read once and then taken off the address.
+  // The query the pricing page, Stripe and an access code's link send, read once and then taken off the address.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const plan = params.get('plan'), interval = params.get('interval'), result = params.get('checkout')
+    const plan = params.get('plan'), interval = params.get('interval'), result = params.get('checkout'), code = params.get('code')
     if (isPaidPlanId(plan)) setPicked(plan)
     if (isInterval(interval)) { setPeriod(interval); intervalFromUrl.current = true }
     if (result === 'success') setCheckout('updating')
     if (result === 'cancelled') setCheckout('cancelled')
-    if (plan || interval || result) {
-      for (const key of ['plan', 'interval', 'checkout']) params.delete(key)
+    if (code && /^[A-Za-z0-9-]{4,32}$/.test(code)) setLinkCode(code.toUpperCase())
+    if (plan || interval || result || code) {
+      for (const key of ['plan', 'interval', 'checkout', 'code']) params.delete(key)
       const query = params.toString()
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`)
     }
@@ -248,26 +319,39 @@ export default function BillingSettings() {
     if (!intervalFromUrl.current && summary.interval) setPeriod(summary.interval)
   }, [summary])
 
-  // Credit meters elsewhere on the page (and in other tabs' sidebars on their next load) follow this one.
+  // Credit meters elsewhere on the page (and in other tabs' sidebars on their next load) follow this one, and the
+  // sections that depend on the plan (Reminders) reload once it changes here.
+  const shownPlan = useRef(null)
   useEffect(() => {
     if (!summary) return
+    if (shownPlan.current && shownPlan.current !== summary.plan) announcePlanChanged()
+    shownPlan.current = summary.plan
     const key = signature(summary)
     if (announced.current === key) return
     announced.current = key
     announceCreditsChanged()
   }, [summary])
 
-  // Opens the section asked for once there is something to show: the plan picked on the pricing page (whatever the
-  // hash; sign-up drops it), else #plan or #credits.
+  // Opens the section asked for once there is something to show: an access code from its link, or the plan picked on
+  // the pricing page (whatever the hash; sign-up drops it), else #plan or #credits.
   useEffect(() => {
     if (!data || scrolled.current) return
     scrolled.current = true
     const hash = window.location.hash.slice(1)
-    const target = document.getElementById(picked ? `plan-${picked}` : ['plan', 'credits'].includes(hash) ? hash : '')
+    const target = document.getElementById(linkCode ? 'code' : picked ? `plan-${picked}` : ['plan', 'credits'].includes(hash) ? hash : '')
     if (!target) return
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    requestAnimationFrame(() => target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: picked ? 'center' : 'start' }))
-  }, [data, picked])
+    requestAnimationFrame(() => target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: picked || linkCode ? 'center' : 'start' }))
+  }, [data, picked, linkCode])
+
+  // An access code was used: say what it gave, show the plan, and let every credit meter catch up.
+  const redeemed = useCallback(async result => {
+    setLinkCode('')
+    toast.success(`You’re on ${result.planName} until ${dateText(result.endsAt)}.`, { description: 'No card needed, and nothing is charged when it ends.' })
+    await billing.load()
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById('plan')?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  }, [billing])
 
   // The payment is confirmed in one toast: "Updating your plan…" while Stripe catches up, then done.
   useEffect(() => {
@@ -349,7 +433,7 @@ export default function BillingSettings() {
           <>
             <CurrentPlan summary={summary} />
             <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-bk-display text-[16px] font-bold tracking-[-0.015em]">{summary.plan === 'free' ? 'Upgrade' : 'Change plan'}</h3>
+              <h3 className="font-bk-display text-[16px] font-bold tracking-[-0.015em]">{summary.plan === 'free' ? 'Upgrade' : ownPlan(summary) === 'free' ? 'Choose a plan' : 'Change plan'}</h3>
               <SegmentedTabs
                 label="Billing period"
                 value={period}
@@ -376,8 +460,9 @@ export default function BillingSettings() {
                 ? `The ${TRIAL.days}-day free trial needs a card and runs once per account, with ${TRIAL.credits} credits${TRIAL_TEXTS}. Unless you cancel before it ends, it becomes the paid plan. `
                 : summary.hasSubscription ? 'Changing plan shows the exact amount to confirm first; the difference is prorated. ' : ''}
               Have a discount code? Enter it at checkout.
-              {summary.plan !== 'free' && ' To move back to Free, cancel in Manage billing; you keep your plan until the period ends.'}
+              {summary.hasSubscription && ' To move back to Free, cancel in Manage billing; you keep your plan until the period ends.'}
             </p>
+            <RedeemCode initial={linkCode} onRedeemed={redeemed} />
 
             <h3 className="mt-8 font-bk-display text-[16px] font-bold tracking-[-0.015em]">What each plan includes</h3>
             <PlanComparison current={summary.plan} className="mt-3" />
@@ -416,7 +501,7 @@ export default function BillingSettings() {
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-bk-butter" />
                   <span>
                     <strong className="font-semibold tabular-nums text-bk-fg">{Math.max(0, summary.credits.allowance - summary.credits.used)} of {summary.credits.allowance}</strong>
-                    {summary.trial.active ? ' trial credits left' : ` left this month · renews ${dateText(summary.credits.renewsAt)}`}
+                    {summary.trial.active && !summary.grant ? ' trial credits left' : ` left this month · renews ${dateText(summary.credits.renewsAt)}`}
                   </span>
                 </li>
                 {summary.credits.extra > 0 && (
@@ -426,7 +511,7 @@ export default function BillingSettings() {
                   </li>
                 )}
               </ul>
-              {summary.trial.active && (
+              {summary.trial.active && !summary.grant && (
                 // A trial is capped (TRIAL), which can look like the wrong plan: say so where the number is.
                 <p className="mt-2 text-[12.5px] font-semibold leading-relaxed text-bk-fg/80">
                   Your {PLANS[summary.plan].credits} credits a month start{summary.trial.endsAt ? ` on ${dateText(summary.trial.endsAt)}` : ''}, with the first payment.

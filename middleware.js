@@ -38,9 +38,11 @@ export default clerkMiddleware(async (auth, request) => {
   if (isAppPage(request)) {
     const { userId, redirectToSignIn, redirectToSignUp } = await auth()
     if (userId) return
-    // The home page's "Add your brand" buttons and website form open /app, and its pricing page's plan buttons open
-    // /app/settings?plan=…: those visitors are mostly new, so they sign up.
-    const fromHomePage = pathname === '/app' || (pathname === '/app/settings' && request.nextUrl.searchParams.has('plan'))
+    // The home page's "Add your brand" buttons and website form open /app, its pricing page's plan buttons open
+    // /app/settings?plan=…, and an access code's link opens /app/settings?code=…: those visitors are mostly new, so
+    // they sign up.
+    const params = request.nextUrl.searchParams
+    const fromHomePage = pathname === '/app' || (pathname === '/app/settings' && (params.has('plan') || params.has('code')))
     return fromHomePage ? redirectToSignUp({ returnBackUrl: request.url }) : redirectToSignIn({ returnBackUrl: request.url })
   }
 

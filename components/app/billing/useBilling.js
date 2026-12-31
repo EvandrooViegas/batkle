@@ -10,6 +10,13 @@ export function announceCreditsChanged() {
   window.dispatchEvent(new CustomEvent(CREDITS_EVENT))
 }
 
+/** The window event for a change of plan on the open page (a checkout caught up, an access code used). */
+export const PLAN_EVENT = 'bk:plan-changed'
+
+export function announcePlanChanged() {
+  window.dispatchEvent(new CustomEvent(PLAN_EVENT))
+}
+
 /**
  * The brand shared with the account that the page is in, set by the studio shell (null in the account's own brands
  * and outside the studio). Posts there are made on the brand owner's plan and credits, so billing reads theirs.

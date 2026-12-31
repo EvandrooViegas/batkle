@@ -111,6 +111,8 @@ export function summarizeMetrics(rows: MetricRows, { days = 30, now = new Date()
     return {
       id: u.id, name: u.name || '', email: u.email || '', createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : null, onboarded: Boolean(u.onboardedAt),
       plan: b && PAID.includes(b.status) ? planById(b.plan).id : 'free', status: b?.status || 'none',
+      // An access code's plan while it runs (lib/billing/codes.ts); it never counts as paying.
+      grant: b?.grantPlan && !b.grantEndedAt && time(b.grantEndsAt) > end ? { plan: planById(b.grantPlan).id, endsAt: new Date(b.grantEndsAt).toISOString() } : null,
       channel: touch ? touch.channel || channelOf(touch) : 'Unknown', source: touch?.source || '', campaign: touch?.campaign || '', posts: postsByOwner.get(u.id) || 0,
     }
   })
@@ -157,7 +159,7 @@ export async function loadMetrics(db: any, { days = 30, now = new Date() } = {})
   const read = (name: string, query: any, fields: string[]) => db.collection(name).find(query, { projection: Object.fromEntries([['_id', 0], ...fields.map(f => [f, 1])]) }).limit(200_000).toArray()
   const [users, billing, canvases, ads, charges, visits, designs, members, aiImages, flows] = await Promise.all([
     read('users', {}, ['id', 'email', 'name', 'createdAt', 'onboardedAt', 'attribution']),
-    read('billingAccounts', {}, ['id', 'plan', 'status', 'interval', 'trialUsed', 'trialEnd', 'updatedAt']),
+    read('billingAccounts', {}, ['id', 'plan', 'status', 'interval', 'trialUsed', 'trialEnd', 'updatedAt', 'grantPlan', 'grantEndsAt', 'grantEndedAt']),
     read('canvases', { createdAt: { $gte: since } }, ['ownerId', 'createdAt', 'ad', 'globalDesignEditor']),
     read('ads', { createdAt: { $gte: since } }, ['ownerId', 'createdAt']),
     read('creditCharges', { createdAt: { $gte: since } }, ['ownerId', 'credits', 'status', 'createdAt']),

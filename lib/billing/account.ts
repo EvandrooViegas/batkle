@@ -12,7 +12,8 @@ import type { Feature, ImageQuality, Interval, Plan, PlanId } from './plans'
  * makes a bought pack count once however often Stripe reports it. A post or ad is only paid for when it is made: its
  * charge is held while it is made, settled when it is, and given back when it fails or is never finished.
  *
- * Accounts without a subscription are on Free. Payments not being set up changes nothing here.
+ * Accounts without a subscription are on Free, unless an access code (lib/billing/codes.ts) gives them a plan for a
+ * while: the `grant*` fields, applied by activeGrant. Payments not being set up changes nothing here.
  */
 
 export type BillingStatus = 'none' | 'active' | 'trialing' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'paused'
@@ -38,7 +39,24 @@ export interface BillingAccount {
   updatedAt: Date
   /** Set in memory for an admin account (never saved): Business terms with ADMIN_CREDITS. */
   admin?: boolean
+  /** An access code's plan, given without paying until grantEndsAt (applyGrant; activeGrant says when it applies). */
+  grantPlan?: PlanId | null
+  grantEndsAt?: Date | null
+  /** Credits a month while the code's plan applies; null for the plan's own. */
+  grantCredits?: number | null
+  /** The code as people typed it, and its record in `accessCodes`. */
+  grantCode?: string | null
+  grantCodeId?: string | null
+  grantStartedAt?: Date | null
+  /** Set once the access ran out and loadBilling started the account's next credit month. */
+  grantEndedAt?: Date | null
 }
+
+type GrantFields = Pick<BillingAccount, 'grantPlan' | 'grantEndsAt' | 'grantCredits' | 'grantCode'>
+type PlanFields = Pick<BillingAccount, 'plan' | 'status'> & Partial<GrantFields>
+
+/** Plans in order, lowest first: an access code only applies when it gives more than the account pays for. */
+export const PLAN_RANK: Record<PlanId, number> = { free: 0, pro: 1, business: 2 }
 
 /** The error codes the app shows as "upgrade" or "buy credits" prompts; their messages are written for people. */
 export const BILLING_CODES = ['insufficient_credits', 'upgrade_required', 'limit_reached', 'payments_unavailable', 'trial_used']
@@ -121,19 +139,40 @@ function ensureIndexes(db: any) {
 const accounts = (db: any) => db.collection('billingAccounts')
 const time = (value: unknown) => new Date(value as any).getTime()
 
-/** The plan the account has now: its paid plan while the subscription is in good standing, otherwise Free. */
-export function effectivePlanId(account: Pick<BillingAccount, 'plan' | 'status'>): PlanId {
+/** The plan the account pays for: its subscription's while in good standing, otherwise Free. */
+export function paidPlanId(account: Pick<BillingAccount, 'plan' | 'status'>): PlanId {
   return account.plan !== 'free' && PAID_STATUSES.includes(account.status) ? planById(account.plan).id : 'free'
 }
 
-export function effectivePlan(account: Pick<BillingAccount, 'plan' | 'status'>): Plan {
-  return PLANS[effectivePlanId(account)]
+export interface ActiveGrant { plan: PlanId; endsAt: Date; credits: number | null; code: string | null }
+
+/**
+ * The access code's plan, while it lasts and gives more than the account pays for: a higher plan, or the same plan
+ * as a free trial (so starting a trial never cuts the code's credits to the trial's). Null otherwise.
+ */
+export function activeGrant(account: PlanFields, now = new Date()): ActiveGrant | null {
+  if (!account.grantPlan || !account.grantEndsAt || time(account.grantEndsAt) <= now.getTime()) return null
+  const plan = planById(account.grantPlan).id
+  const paid = paidPlanId(account)
+  if (plan === 'free' || PLAN_RANK[plan] < PLAN_RANK[paid] || (plan === paid && account.status !== 'trialing')) return null
+  return { plan, endsAt: new Date(account.grantEndsAt), credits: account.grantCredits ?? null, code: account.grantCode || null }
 }
 
-/** This month's allowances: the plan's, capped during a free trial. */
-export function allowances(account: Pick<BillingAccount, 'plan' | 'status' | 'admin'>): { credits: number; textReminders: number } {
-  const plan = effectivePlan(account)
+/** The plan the account has now: an access code's while it applies, else the paid plan in good standing, else Free. */
+export function effectivePlanId(account: PlanFields, now = new Date()): PlanId {
+  return activeGrant(account, now)?.plan || paidPlanId(account)
+}
+
+export function effectivePlan(account: PlanFields, now = new Date()): Plan {
+  return PLANS[effectivePlanId(account, now)]
+}
+
+/** This month's allowances: the plan's (or the access code's credits), capped during a free trial. */
+export function allowances(account: PlanFields & Pick<BillingAccount, 'admin'>, now = new Date()): { credits: number; textReminders: number } {
+  const plan = effectivePlan(account, now)
   if (account.admin) return { credits: ADMIN_CREDITS, textReminders: plan.textReminders }
+  const grant = activeGrant(account, now)
+  if (grant) return { credits: grant.credits ?? plan.credits, textReminders: plan.textReminders }
   if (account.status !== 'trialing') return { credits: plan.credits, textReminders: plan.textReminders }
   return { credits: Math.min(plan.credits, TRIAL.credits), textReminders: Math.min(plan.textReminders, TRIAL.textReminders) }
 }
@@ -175,6 +214,16 @@ export async function loadBilling(db: any, userId: string, now = new Date()): Pr
     )
     account = await accounts(db).findOne({ id: userId }, { projection: { _id: 0 } })
   }
+  // An access code that ran out: once, a new credit month starts on the plan the account has now, as when a
+  // subscription ends (only when the code was giving more than that plan).
+  const ended = account!.grantPlan && account!.grantEndsAt && !account!.grantEndedAt && time(account!.grantEndsAt) <= now.getTime()
+  if (ended) {
+    const lifted = activeGrant(account!, new Date(time(account!.grantEndsAt) - 1)) !== null
+    const set: Record<string, unknown> = { grantEndedAt: now, updatedAt: now }
+    if (lifted) Object.assign(set, { creditAnchor: now, creditPeriodStart: now, creditsUsed: 0, textsUsed: 0 })
+    await accounts(db).updateOne({ id: userId, grantEndsAt: account!.grantEndsAt, grantEndedAt: null }, { $set: set })
+    account = await accounts(db).findOne({ id: userId }, { projection: { _id: 0 } })
+  }
   // An admin works on Business terms; only this copy says so, so Stripe and the saved plan are untouched.
   if (await isAdminUser(db, userId)) return { ...account!, plan: 'business', status: 'active', interval: account!.interval || 'month', admin: true }
   return account!
@@ -207,6 +256,10 @@ export interface BillingSummary {
   imageQuality: ImageQuality
   /** An admin account: every feature, no subscription needed. */
   admin: boolean
+  /** The plan the account pays for; `plan` differs from it while an access code applies. */
+  paidPlan: PlanId
+  /** The access code giving `plan` now, until `endsAt`; null when none applies. */
+  grant: { plan: PlanId; endsAt: Date; code: string | null } | null
 }
 
 /** What the plan settings, the credits meter and upgrade prompts show. */
@@ -217,19 +270,22 @@ export async function getBillingSummary(db: any, userId: string, now = new Date(
 }
 
 export function summarize(account: BillingAccount, brands: number, now = new Date()): BillingSummary {
-  const plan = effectivePlan(account)
-  const allowance = allowances(account)
+  const plan = effectivePlan(account, now)
+  const paid = paidPlanId(account)
+  const grant = activeGrant(account, now)
+  const allowance = allowances(account, now)
   const left = creditsLeft(account)
   const textsUsed = account.textsUsed || 0
   return {
     plan: plan.id,
     planName: plan.name,
     status: account.status,
-    interval: plan.id === 'free' ? null : account.interval || null,
+    // What the subscription says (its billing period, renewal date) only while there is one paid for.
+    interval: paid === 'free' ? null : account.interval || null,
     trial: { active: account.status === 'trialing', endsAt: account.status === 'trialing' ? account.trialEnd || null : null, available: canStartTrial(account) },
     cancelAtPeriodEnd: Boolean(account.cancelAtPeriodEnd),
-    currentPeriodEnd: plan.id === 'free' ? null : account.currentPeriodEnd || null,
-    hasSubscription: Boolean(account.stripeSubscriptionId) && plan.id !== 'free',
+    currentPeriodEnd: paid === 'free' ? null : account.currentPeriodEnd || null,
+    hasSubscription: Boolean(account.stripeSubscriptionId) && paid !== 'free',
     credits: { allowance: allowance.credits, used: Math.min(account.creditsUsed || 0, allowance.credits), extra: left.extra, left: left.total, approxPosts: approxPosts(left.total), renewsAt: creditPeriod(new Date(account.creditAnchor), now).end },
     texts: { allowance: allowance.textReminders, used: Math.min(textsUsed, allowance.textReminders), left: Math.max(0, allowance.textReminders - textsUsed) },
     brands: { used: brands, max: plan.brands },
@@ -238,6 +294,8 @@ export function summarize(account: BillingAccount, brands: number, now = new Dat
     features: { scheduling: plan.scheduling, emailReminders: plan.emailReminders, textReminders: plan.textReminders > 0, customDesigns: plan.customDesigns, adDesigns: plan.adDesigns, postVoice: plan.postVoice },
     imageQuality: plan.imageQuality,
     admin: Boolean(account.admin),
+    paidPlan: paid,
+    grant: grant && { plan: grant.plan, endsAt: grant.endsAt, code: grant.code },
   }
 }
 
@@ -512,8 +570,11 @@ export async function setStripeCustomer(db: any, userId: string, stripeCustomerI
  */
 export async function applySubscription(db: any, userId: string, update: SubscriptionUpdate, now = new Date()) {
   const account = await loadBilling(db, userId, now)
-  const before = { plan: effectivePlanId(account), trialing: account.status === 'trialing' }
-  const after = { plan: effectivePlanId({ plan: update.planId, status: update.status }), trialing: update.status === 'trialing' }
+  // Both with the account's access code, so subscribing to the plan a code already gives keeps the month's credits. A
+  // trial counts only where its credit cap applies, which a code lifts.
+  const next = { ...account, plan: update.planId, status: update.status }
+  const before = { plan: effectivePlanId(account, now), trialing: account.status === 'trialing' && !activeGrant(account, now) }
+  const after = { plan: effectivePlanId(next, now), trialing: update.status === 'trialing' && !activeGrant(next, now) }
   const set: Record<string, unknown> = {
     plan: update.planId,
     status: update.status,
@@ -533,4 +594,39 @@ export async function applySubscription(db: any, userId: string, update: Subscri
   }
   await accounts(db).updateOne({ id: userId }, { $set: set })
   return loadBilling(db, userId, now)
+}
+
+// ─── Access codes (redeemed through lib/billing/codes.ts) ───────────────────
+
+export interface GrantInput { plan: PlanId; endsAt: Date; credits?: number | null; code?: string | null; codeId?: string | null }
+
+/**
+ * Gives the account `grant.plan` until `grant.endsAt` without paying, replacing an earlier code's access. When the plan
+ * the account has changes, a new credit month starts now with nothing used, as when a subscription starts.
+ */
+export async function applyGrant(db: any, userId: string, grant: GrantInput, now = new Date()) {
+  const account = await loadBilling(db, userId, now)
+  const fields = {
+    grantPlan: grant.plan,
+    grantEndsAt: grant.endsAt,
+    grantCredits: grant.credits ?? null,
+    grantCode: grant.code ?? null,
+    grantCodeId: grant.codeId ?? null,
+    grantStartedAt: now,
+    grantEndedAt: null,
+  }
+  const set: Record<string, unknown> = { ...fields, updatedAt: now }
+  if (effectivePlanId(account, now) !== effectivePlanId({ ...account, ...fields }, now)) {
+    Object.assign(set, { creditAnchor: now, creditPeriodStart: now, creditsUsed: 0, textsUsed: 0 })
+  }
+  await accounts(db).updateOne({ id: userId }, { $set: set })
+  return loadBilling(db, userId, now)
+}
+
+/** Ends an access code's access now (the admin's "End now"); false when the account has none running. */
+export async function endGrant(db: any, userId: string, now = new Date()): Promise<boolean> {
+  const result = await accounts(db).updateOne({ id: userId, grantEndedAt: null, grantEndsAt: { $gt: now } }, { $set: { grantEndsAt: now, updatedAt: now } })
+  if (!result.matchedCount) return false
+  await loadBilling(db, userId, now)
+  return true
 }

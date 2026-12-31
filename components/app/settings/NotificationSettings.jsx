@@ -8,6 +8,7 @@ import { defaultPhoneCountry } from '@/lib/onboardingOptions'
 import { apiError } from '@/lib/client/billing'
 import { cn } from '@/lib/utils'
 import UpgradeNotice from '../billing/UpgradeNotice'
+import { PLAN_EVENT } from '../billing/useBilling'
 import { appField } from '../field'
 import { fieldHint, fieldLabel } from '../onboarding/styles'
 import { Notice, appButton, panelClass } from '../ui'
@@ -311,6 +312,11 @@ export default function NotificationSettings() {
     }
   }, [])
   useEffect(() => { load() }, [load])
+  // A new plan on this page (a checkout caught up, an access code used) can switch reminders on or off.
+  useEffect(() => {
+    window.addEventListener(PLAN_EVENT, load)
+    return () => window.removeEventListener(PLAN_EVENT, load)
+  }, [load])
 
   const save = async (key, changes, done) => {
     setSaving(key)

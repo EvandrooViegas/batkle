@@ -8,23 +8,19 @@ import { campaignLink } from '@/lib/analytics/attribution'
 import { cn } from '@/lib/utils'
 import { appField } from '@/components/app/field'
 import { Notice, PageHeader, SegmentedTabs, appButton, pageInner, pageShell, panelClass } from '@/components/app/ui'
+import AccessCodes from './AccessCodes'
+import { Card, Table, number, plural } from './parts'
 
 const PERIODS = [7, 30, 90]
-const TABS = ['overview', 'campaigns', 'people', 'designs']
+const TABS = ['overview', 'campaigns', 'people', 'codes', 'designs']
 // The daily chart: one series at a time, with every series in its tooltip and table.
 const DAILY = [
   { key: 'signups', label: 'Signups', one: 'signup', many: 'signups' },
   { key: 'visits', label: 'Visits', one: 'visit', many: 'visits' },
   { key: 'posts', label: 'Posts', one: 'post', many: 'posts' },
 ]
-const th = 'px-3 py-2 text-left text-[12px] font-semibold text-bk-muted'
-const td = 'px-3 py-2.5 align-middle'
-const num = 'text-right tabular-nums'
-
-const number = n => new Intl.NumberFormat().format(n || 0)
 // Dollars with thousands grouped ($1,069.81); whole amounts without cents, as plan prices are written.
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2 }).format(n || 0)
-const plural = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`
 const signed = (now, before) => {
   if (!before) return now ? 'New this period' : 'None yet'
   const change = Math.round(((now - before) / before) * 100)
@@ -37,37 +33,6 @@ function Stat({ label, value, note, hero = false }) {
       <p className="text-[12.5px] font-semibold text-bk-muted">{label}</p>
       <p className={cn('mt-1.5 font-bold leading-none tracking-[-0.02em]', hero ? 'text-[48px]' : 'text-[28px]')}>{value}</p>
       {note && <p className="mt-2 text-[12.5px] text-bk-muted">{note}</p>}
-    </div>
-  )
-}
-
-function Card({ title, description, action, className = '', children }) {
-  return (
-    // min-w-0: in a grid, a card would otherwise grow to its table's width instead of letting the table scroll.
-    <section className={cn(panelClass, 'min-w-0 p-5 sm:p-6', className)}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-bk-display text-[18px] font-bold tracking-[-0.03em]">{title}</h2>
-          {description && <p className="mt-1 text-[13px] text-bk-muted">{description}</p>}
-        </div>
-        {action}
-      </div>
-      <div className="mt-4">{children}</div>
-    </section>
-  )
-}
-
-/** A table in a card, as on API & usage: `columns` are { label, value(row), num? }. */
-function Table({ columns, rows, empty, minWidth = 'min-w-[640px]' }) {
-  if (!rows.length) return <p className="text-[13px] text-bk-muted">{empty}</p>
-  return (
-    <div className="-mx-3 overflow-x-auto">
-      <table className={cn('w-full text-[13px]', minWidth)}>
-        <thead><tr>{columns.map(c => <th key={c.label} scope="col" className={cn(th, c.num && 'text-right')}>{c.label}</th>)}</tr></thead>
-        <tbody className="divide-y divide-bk-line">
-          {rows.map((r, i) => <tr key={i}>{columns.map(c => <td key={c.label} className={cn(td, c.num && num, c.strong && 'font-semibold')}>{c.value(r)}</td>)}</tr>)}
-        </tbody>
-      </table>
     </div>
   )
 }
@@ -241,7 +206,7 @@ function PeopleTab({ m }) {
       <Table rows={m.recent} empty="No accounts yet." columns={[
         { label: 'Account', value: r => <span className="block min-w-0"><span className="font-semibold">{r.name || r.email.split('@')[0]}</span><span className="block truncate text-[12px] text-bk-muted">{r.email}</span></span> },
         { label: 'Joined', value: r => <span className="whitespace-nowrap text-bk-muted">{r.createdAt ? new Date(r.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}</span> },
-        { label: 'Plan', value: r => <span><span className="capitalize">{r.plan}</span>{r.status === 'trialing' && <span className="text-bk-muted"> · trial</span>}{r.status === 'past_due' && <span className="text-[#8F2D20] dark:text-[#F0826F]"> · past due</span>}{!r.onboarded && <span className="text-bk-muted"> · not onboarded</span>}</span> },
+        { label: 'Plan', value: r => <span><span className="capitalize">{r.grant ? r.grant.plan : r.plan}</span>{r.grant && <span className="text-bk-muted"> · code until {new Date(r.grant.endsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>}{r.status === 'trialing' && <span className="text-bk-muted"> · trial</span>}{r.status === 'past_due' && <span className="text-[#8F2D20] dark:text-[#F0826F]"> · past due</span>}{!r.onboarded && <span className="text-bk-muted"> · not onboarded</span>}</span> },
         { label: 'Came from', value: r => <span>{r.channel}{r.source && <span className="block text-[12px] text-bk-muted">{[r.source, r.campaign].filter(Boolean).join(' · ')}</span>}</span> },
         { label: 'Posts', num: true, strong: true, value: r => number(r.posts) },
       ]} />
@@ -318,12 +283,14 @@ export default function AdminDashboard() {
               ['overview', 'Overview'],
               ['campaigns', 'Campaigns', m.campaigns.length],
               ['people', 'People', m.usage.accounts],
+              ['codes', 'Access codes'],
               ['designs', 'Designs'],
             ]} />
             <div className="mt-5">
               {tab === 'overview' && <OverviewTab m={m} days={days} />}
               {tab === 'campaigns' && <CampaignsTab m={m} days={days} />}
               {tab === 'people' && <PeopleTab m={m} />}
+              {tab === 'codes' && <AccessCodes />}
               {tab === 'designs' && <GlobalDesignLibrary embedded />}
             </div>
           </div>
